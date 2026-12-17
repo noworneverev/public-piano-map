@@ -1,0 +1,304 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  /* Warm Paper Editorial Cartography Palette (Light Default) */
+  --bg-canvas: #efede6;
+  --bg-surface: #fcfbf9;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #f2f0e8;
+  --bg-hover: #eae7dd;
+  --ink-primary: #171614;
+  --ink-secondary: #53514b;
+  --ink-tertiary: #7f7c74;
+  --border-hairline: rgba(23, 22, 20, 0.11);
+  --border-strong: rgba(23, 22, 20, 0.22);
+
+  /* Single Disciplined Editorial Accent: Japanese Vermilion */
+  --accent: #c84b31;
+  --accent-hover: #ab3922;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(200, 75, 49, 0.11);
+
+  /* Functional Semantic Status Colors (Mineral, never neon) */
+  --status-active: #1a7a52;
+  --status-active-soft: rgba(26, 122, 82, 0.11);
+  --status-limited: #b4650c;
+  --status-limited-soft: rgba(180, 101, 12, 0.12);
+  --status-stale: #706e68;
+  --status-stale-soft: rgba(112, 110, 104, 0.12);
+  --status-removed: #a82c2c;
+  --status-removed-soft: rgba(168, 44, 44, 0.11);
+
+  /* Architectural Elevation */
+  --shadow-panel: 0 10px 30px -10px rgba(23, 22, 20, 0.16), 0 1px 3px rgba(23, 22, 20, 0.08);
+  --shadow-control: 0 4px 14px -4px rgba(23, 22, 20, 0.14), 0 1px 2px rgba(23, 22, 20, 0.07);
+
+  /* Typography */
+  --font-serif: "Newsreader", "Noto Serif TC", "Noto Serif JP", Georgia, serif;
+  --font-sans: "IBM Plex Sans", "Noto Sans TC", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0e0f10;
+  --bg-surface: #17181a;
+  --bg-surface-elevated: #1e2023;
+  --bg-subtle: #232529;
+  --bg-hover: #2c2e33;
+  --ink-primary: #efece4;
+  --ink-secondary: #a8a49b;
+  --ink-tertiary: #75726b;
+  --border-hairline: rgba(239, 236, 228, 0.11);
+  --border-strong: rgba(239, 236, 228, 0.22);
+
+  --accent: #de5d42;
+  --accent-hover: #ec7056;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(222, 93, 66, 0.16);
+
+  --status-active: #34a876;
+  --status-active-soft: rgba(52, 168, 118, 0.15);
+  --status-limited: #e09132;
+  --status-limited-soft: rgba(224, 145, 50, 0.15);
+  --status-stale: #8e8c85;
+  --status-stale-soft: rgba(142, 140, 133, 0.16);
+  --status-removed: #de5555;
+  --status-removed-soft: rgba(222, 85, 85, 0.16);
+
+  --shadow-panel: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-control: 0 6px 18px -4px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+.atlas-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.atlas-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.atlas-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.atlas-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Hide horizontal scrollbar on filter ribbon + soft fade edge */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-ribbon-mask {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+}
+
+/* MapLibre attribution polish — keep OSM attribution crisp & unobtrusive */
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent) !important;
+  color: var(--ink-tertiary) !important;
+  font-size: 10px !important;
+  font-family: var(--font-sans) !important;
+}
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  border-radius: 14px !important;
+  border: 1px solid var(--border-hairline);
+}
+.maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+  padding: 3px 28px 3px 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-secondary) !important;
+}
+.maplibregl-ctrl-bottom-right {
+  bottom: 4px;
+  right: 4px;
+}
+
+/* Custom Piano Map Pins
+ * IMPORTANT: Never set `position` or `transform` on `.piano-marker` or `.piano-cluster`
+ * because MapLibre GL controls marker screen coordinates via inline `position: absolute` + `transform: translate(...)`.
+ * Apply scale/lift transitions exclusively on inner elements! */
+.piano-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+}
+
+.piano-marker-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--bg-surface-elevated);
+  color: var(--ink-primary);
+  border: 1.75px solid var(--ink-primary);
+  box-shadow: 0 3px 10px rgba(23, 22, 20, 0.22);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
+  will-change: transform;
+}
+
+.piano-marker:hover .piano-marker-badge,
+.piano-marker.is-hovered .piano-marker-badge {
+  transform: scale(1.16) translateY(-2px);
+}
+
+.piano-marker.is-selected .piano-marker-badge {
+  transform: scale(1.22) translateY(-3px);
+  background: var(--accent);
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 18px rgba(200, 75, 49, 0.38);
+}
+
+.piano-marker.is-grand .piano-marker-badge {
+  width: 38px;
+  height: 38px;
+  background: var(--ink-primary);
+  color: var(--bg-surface-elevated);
+  border-color: var(--bg-surface-elevated);
+}
+
+.piano-marker.is-grand.is-selected .piano-marker-badge {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+.piano-marker.is-stale .piano-marker-badge {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.piano-marker.is-removed .piano-marker-badge {
+  opacity: 0.48;
+  border-color: var(--status-removed);
+  color: var(--status-removed);
+}
+
+.piano-marker-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bg-surface-elevated);
+}
+
+.piano-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.piano-cluster-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ink-primary);
+  color: var(--bg-surface-elevated);
+  border: 2px solid var(--bg-surface-elevated);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  font-size: 12px;
+  box-shadow: 0 4px 12px rgba(23, 22, 20, 0.25);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+}
+
+.piano-cluster:hover .piano-cluster-inner {
+  transform: scale(1.1);
+  background: var(--accent);
+}
+
+/* Focus rings */
+button:focus-visible,
+input:not(.search-bare-input):focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-bare-input:focus,
+.search-bare-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.editor-input {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface-elevated);
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--ink-primary);
+  transition: border-color 140ms ease;
+}
+
+.editor-input:focus {
+  border-color: var(--border-strong);
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 0;
+}
+

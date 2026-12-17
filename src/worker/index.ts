@@ -1,0 +1,898 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import {
+  pianoCreateSchema,
+  pianoPatchSchema,
+  revertPianoSchema,
+  verifyPianoSchema,
+} from '../shared/schemas';
+import type { Piano, PianoEditableFields } from '../shared/types';
+import {
+  bumpDatasetVersion,
+  checkRateLimit,
+  computeChangedFields,
+  detectVandalismAttempt,
+  ensureInitialized,
+  getBaseDatasetIndex,
+  getDatasetVersion,
+  materializeBaselineIntoD1,
+  pickEditableFields,
+  rowToPiano,
+  rowToRevision,
+  sha256Short,
+  slugify,
+  syntheticBaselineRevision,
+  type PianoRow,
+  type RevisionRow,
+} from './db';
+
+type Bindings = {
+  DB: D1Database;
+  ASSETS?: Fetcher;
+};
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+app.use('/api/*', cors());
+
+// Ensure D1 schema exists before API operations
+app.use('/api/*', async (c, next) => {
+  await ensureInitialized(c.env.DB);
+  await next();
+});
+
+async function getActorHash(
+  c: { req: { header: (name: string) => string | undefined } },
+  clientToken?: string
+) {
+  const ip =
+    c.req.header('cf-connecting-ip') ??
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
+    'local-dev';
+  return sha256Short(`${ip}:${clientToken ?? 'anon'}`);
+}
+
+async function resolvePianoForWrite(
+  db: D1Database,
+  reqUrl: string,
+  assets: Fetcher | undefined,
+  id: string
+): Promise<Piano | null> {
+  const row = await db.prepare('SELECT * FROM pianos WHERE id = ?').bind(id).first<PianoRow>();
+  if (row) return rowToPiano(row);
+
+  const baseIdx = await getBaseDatasetIndex(reqUrl, assets);
+  const base = baseIdx.byId.get(id);
+  if (!base) return null;
+
+  await materializeBaselineIntoD1(db, base);
+  const materialized = await db.prepare('SELECT * FROM pianos WHERE id = ?').bind(id).first<PianoRow>();
+  return materialized ? rowToPiano(materialized) : base;
+}
+
+// Health check
+app.get('/api/health', async (c) => {
+  const version = await getDatasetVersion(c.env.DB);
+  const baseIdx = await getBaseDatasetIndex(c.req.url, c.env.ASSETS);
+  const deltaRow = await c.env.DB.prepare('SELECT COUNT(*) as cnt FROM pianos').first<{
+    cnt: number;
+  }>();
+  return c.json({
+    ok: true,
+    datasetVersion: version,
+    baselineCount: baseIdx.all.length,
+    d1OverlayCount: deltaRow?.cnt ?? 0,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Zero-Cost Delta Endpoint: ONLY community-created / community-edited rows from D1!
+// The 9,300+ baseline dataset is served directly by Cloudflare Static Assets CDN (/data/pianos-base.json)
+app.get('/api/pianos/delta', async (c) => {
+  const version = await getDatasetVersion(c.env.DB);
+  const etag = `W/"delta-v${version}"`;
+  const ifNoneMatch = c.req.header('if-none-match');
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return c.body(null, 304, {
+      ETag: etag,
+      'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+    });
+  }
+
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM pianos ORDER BY updated_at DESC'
+  ).all<PianoRow>();
+
+  const pianos = (results ?? []).map(rowToPiano);
+  c.header('ETag', etag);
+  c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  return c.json({
+    version,
+    count: pianos.length,
+    pianos,
+  });
+});
+
+// Full merged JSON API endpoint (for external consumers / scripts)
+app.get('/api/pianos', async (c) => {
+  const version = await getDatasetVersion(c.env.DB);
+  const etag = `W/"pianos-v${version}"`;
+  const ifNoneMatch = c.req.header('if-none-match');
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return c.body(null, 304, {
+      ETag: etag,
+      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+    });
+  }
+
+  const [baseIdx, deltaRes] = await Promise.all([
+    getBaseDatasetIndex(c.req.url, c.env.ASSETS),
+    c.env.DB.prepare('SELECT * FROM pianos ORDER BY updated_at DESC').all<PianoRow>(),
+  ]);
+
+  const mergedMap = new Map<string, Piano>();
+  for (const p of baseIdx.all) mergedMap.set(p.id, p);
+  for (const row of deltaRes.results ?? []) {
+    const p = rowToPiano(row);
+    mergedMap.set(p.id, p);
+  }
+
+  const pianos = Array.from(mergedMap.values());
+  c.header('ETag', etag);
+  c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  return c.json({
+    version,
+    count: pianos.length,
+    pianos,
+  });
+});
+
+// CC0 Open Data GeoJSON Export (merges 9,300+ baseline + live community edits)
+app.get('/api/pianos.geojson', async (c) => {
+  const [baseIdx, deltaRes] = await Promise.all([
+    getBaseDatasetIndex(c.req.url, c.env.ASSETS),
+    c.env.DB.prepare('SELECT * FROM pianos').all<PianoRow>(),
+  ]);
+
+  const merged = new Map<string, Piano>();
+  for (const p of baseIdx.all) merged.set(p.id, p);
+  for (const row of deltaRes.results ?? []) {
+    const p = rowToPiano(row);
+    merged.set(p.id, p);
+  }
+
+  const features = [];
+  for (const p of merged.values()) {
+    if (p.status === 'removed') continue;
+    features.push({
+      type: 'Feature',
+      id: p.id,
+      geometry: {
+        type: 'Point',
+        coordinates: [p.lng, p.lat],
+      },
+      properties: {
+        amenity: 'piano',
+        slug: p.slug,
+        name: p.name,
+        name_en: p.nameEn,
+        city: p.city,
+        country: p.country,
+        country_code: p.countryCode,
+        micro_location: p.microLocation,
+        piano_type: p.pianoType,
+        brand: p.brand,
+        model: p.model,
+        status: p.status,
+        access: p.accessType,
+        indoor: p.isIndoor,
+        condition_rating: p.conditionRating,
+        verified_count: p.verifiedCount,
+        last_verified_at: p.lastVerifiedAt,
+        timezone: p.timezone,
+        hours_summary: p.hours.summary ?? null,
+      },
+    });
+  }
+
+  c.header('Content-Type', 'application/geo+json; charset=utf-8');
+  c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+  return c.body(
+    JSON.stringify({
+      type: 'FeatureCollection',
+      license: 'CC0-1.0',
+      generatedAt: new Date().toISOString(),
+      count: features.length,
+      features,
+    })
+  );
+});
+
+// Single piano lookup (checks D1 overlay first, falls back to baseline)
+app.get('/api/pianos/:idOrSlug', async (c) => {
+  const key = c.req.param('idOrSlug');
+  const row = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ? OR slug = ? LIMIT 1')
+    .bind(key, key)
+    .first<PianoRow>();
+
+  if (row) {
+    const { results: revRows } = await c.env.DB.prepare(
+      'SELECT * FROM piano_revisions WHERE piano_id = ? ORDER BY version DESC LIMIT 30'
+    )
+      .bind(row.id)
+      .all<RevisionRow>();
+
+    return c.json({
+      piano: rowToPiano(row),
+      revisions: (revRows ?? []).map(rowToRevision),
+    });
+  }
+
+  const baseIdx = await getBaseDatasetIndex(c.req.url, c.env.ASSETS);
+  const base = baseIdx.byId.get(key) ?? baseIdx.bySlug.get(key);
+  if (!base) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  return c.json({
+    piano: base,
+    revisions: [syntheticBaselineRevision(base)],
+  });
+});
+
+// Revision history endpoint
+app.get('/api/pianos/:id/revisions', async (c) => {
+  const id = c.req.param('id');
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM piano_revisions WHERE piano_id = ? ORDER BY version DESC LIMIT 50'
+  )
+    .bind(id)
+    .all<RevisionRow>();
+
+  if (results && results.length > 0) {
+    return c.json({ revisions: results.map(rowToRevision) });
+  }
+
+  const baseIdx = await getBaseDatasetIndex(c.req.url, c.env.ASSETS);
+  const base = baseIdx.byId.get(id);
+  return c.json({
+    revisions: base ? [syntheticBaselineRevision(base)] : [],
+  });
+});
+
+// Zero-Login Create Piano
+app.post('/api/pianos', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = pianoCreateSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  }
+
+  const data = parsed.data;
+  const actorHash = await getActorHash(c, data.clientToken);
+  const limit = await checkRateLimit(c.env.DB, `create:${actorHash}`, 15, 3600);
+  if (!limit.allowed) {
+    return c.json(
+      { error: 'Too many new pianos submitted recently. Please wait a bit before adding more.' },
+      429
+    );
+  }
+
+  const now = new Date().toISOString();
+  const id = `pm-${crypto.randomUUID().slice(0, 12)}`;
+  let slug = slugify(data.nameEn || data.name, data.city);
+
+  const [existingSlug, baseIdx] = await Promise.all([
+    c.env.DB.prepare('SELECT id FROM pianos WHERE slug = ?').bind(slug).first(),
+    getBaseDatasetIndex(c.req.url, c.env.ASSETS),
+  ]);
+  if (existingSlug || baseIdx.bySlug.has(slug)) {
+    slug = `${slug}-${crypto.randomUUID().slice(0, 4)}`;
+  }
+
+  const editable: PianoEditableFields = {
+    name: data.name,
+    nameEn: data.nameEn ?? null,
+    aliases: data.aliases,
+    lat: data.lat,
+    lng: data.lng,
+    countryCode: data.countryCode,
+    country: data.country,
+    city: data.city,
+    district: data.district ?? null,
+    address: data.address,
+    microLocation: data.microLocation,
+    timezone: data.timezone,
+    pianoType: data.pianoType,
+    brand: data.brand ?? null,
+    model: data.model ?? null,
+    finish: data.finish ?? null,
+    status: data.status,
+    conditionRating: data.conditionRating ?? null,
+    conditionNotes: data.conditionNotes ?? null,
+    issueTags: data.issueTags,
+    isIndoor: data.isIndoor,
+    accessType: data.accessType,
+    rules: data.rules,
+    hours: data.hours,
+    photoUrl: data.photoUrl ?? null,
+    sourceUrl: data.sourceUrl ?? null,
+  };
+
+  const editorName = data.editorName?.trim() || 'Anonymous Pianist';
+  const summary = data.summary?.trim() || 'Added new public piano';
+  const revId = `rev-${crypto.randomUUID().slice(0, 12)}`;
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO pianos (
+        id, slug, name, name_en, aliases_json, lat, lng,
+        country_code, country, city, district, address, micro_location, timezone,
+        piano_type, brand, model, finish, status, condition_rating, condition_notes,
+        issue_tags_json, is_indoor, access_type, rules_json, hours_json,
+        photo_url, source_url, verified_count, last_verified_at, created_at, updated_at, version
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1)`
+    ).bind(
+      id,
+      slug,
+      editable.name,
+      editable.nameEn,
+      JSON.stringify(editable.aliases),
+      editable.lat,
+      editable.lng,
+      editable.countryCode,
+      editable.country,
+      editable.city,
+      editable.district,
+      editable.address,
+      editable.microLocation,
+      editable.timezone,
+      editable.pianoType,
+      editable.brand,
+      editable.model,
+      editable.finish,
+      editable.status,
+      editable.conditionRating,
+      editable.conditionNotes,
+      JSON.stringify(editable.issueTags),
+      editable.isIndoor ? 1 : 0,
+      editable.accessType,
+      JSON.stringify(editable.rules),
+      JSON.stringify(editable.hours),
+      editable.photoUrl,
+      editable.sourceUrl,
+      now,
+      now,
+      now
+    ),
+    c.env.DB.prepare(
+      `INSERT INTO piano_revisions (
+        id, piano_id, version, action, editor_name, editor_hash,
+        summary, changed_fields_json, before_data_json, after_data_json, created_at
+      ) VALUES (?, ?, 1, 'create', ?, ?, ?, ?, NULL, ?, ?)`
+    ).bind(
+      revId,
+      id,
+      editorName,
+      actorHash,
+      summary,
+      JSON.stringify(Object.keys(editable)),
+      JSON.stringify(editable),
+      now
+    ),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const createdRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json(
+    {
+      piano: createdRow ? rowToPiano(createdRow) : null,
+      datasetVersion,
+    },
+    201
+  );
+});
+
+// Zero-Login Inline Edit Piano (supports editing ANY of the 9,300+ global pianos!)
+app.patch('/api/pianos/:id', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  const parsed = pianoPatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
+  }
+
+  const patch = parsed.data;
+  const actorHash = await getActorHash(c, patch.clientToken);
+  const limit = await checkRateLimit(c.env.DB, `edit:${actorHash}`, 40, 3600);
+  if (!limit.allowed) {
+    return c.json({ error: 'Edit rate limit reached. Please try again later.' }, 429);
+  }
+
+  const current = await resolvePianoForWrite(c.env.DB, c.req.url, c.env.ASSETS, id);
+  if (!current) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  if (patch.expectedVersion && patch.expectedVersion !== current.version) {
+    return c.json(
+      {
+        error: 'Someone else just edited this piano. Please refresh to see the latest details.',
+        current,
+      },
+      409
+    );
+  }
+
+  const before = pickEditableFields(current);
+  const after: PianoEditableFields = {
+    name: patch.name ?? before.name,
+    nameEn: patch.nameEn !== undefined ? patch.nameEn : before.nameEn,
+    aliases: patch.aliases ?? before.aliases,
+    lat: patch.lat ?? before.lat,
+    lng: patch.lng ?? before.lng,
+    countryCode: patch.countryCode ?? before.countryCode,
+    country: patch.country ?? before.country,
+    city: patch.city ?? before.city,
+    district: patch.district !== undefined ? patch.district : before.district,
+    address: patch.address ?? before.address,
+    microLocation: patch.microLocation ?? before.microLocation,
+    timezone: patch.timezone ?? before.timezone,
+    pianoType: patch.pianoType ?? before.pianoType,
+    brand: patch.brand !== undefined ? patch.brand : before.brand,
+    model: patch.model !== undefined ? patch.model : before.model,
+    finish: patch.finish !== undefined ? patch.finish : before.finish,
+    status: patch.status ?? before.status,
+    conditionRating:
+      patch.conditionRating !== undefined ? patch.conditionRating : before.conditionRating,
+    conditionNotes:
+      patch.conditionNotes !== undefined ? patch.conditionNotes : before.conditionNotes,
+    issueTags: patch.issueTags ?? before.issueTags,
+    isIndoor: patch.isIndoor ?? before.isIndoor,
+    accessType: patch.accessType ?? before.accessType,
+    rules: patch.rules ? { ...before.rules, ...patch.rules } : before.rules,
+    hours: patch.hours !== undefined ? patch.hours : before.hours,
+    photoUrl: patch.photoUrl !== undefined ? patch.photoUrl : before.photoUrl,
+    sourceUrl: patch.sourceUrl !== undefined ? patch.sourceUrl : before.sourceUrl,
+  };
+
+  const changedFields = computeChangedFields(before, after);
+  if (changedFields.length === 0) {
+    return c.json({ piano: current, unchanged: true });
+  }
+
+  const vandalismReason = detectVandalismAttempt(before, after, patch.summary);
+  if (vandalismReason) {
+    return c.json({ error: vandalismReason }, 422);
+  }
+
+  const now = new Date().toISOString();
+  const nextVersion = current.version + 1;
+  const revId = `rev-${crypto.randomUUID().slice(0, 12)}`;
+  const editorName = patch.editorName?.trim() || 'Anonymous Pianist';
+  const action =
+    changedFields.length === 1 && changedFields[0] === 'status' ? 'status_change' : 'edit';
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE pianos SET
+        name = ?, name_en = ?, aliases_json = ?, lat = ?, lng = ?,
+        country_code = ?, country = ?, city = ?, district = ?, address = ?,
+        micro_location = ?, timezone = ?, piano_type = ?, brand = ?, model = ?,
+        finish = ?, status = ?, condition_rating = ?, condition_notes = ?,
+        issue_tags_json = ?, is_indoor = ?, access_type = ?, rules_json = ?,
+        hours_json = ?, photo_url = ?, source_url = ?, updated_at = ?, version = ?
+      WHERE id = ?`
+    ).bind(
+      after.name,
+      after.nameEn,
+      JSON.stringify(after.aliases),
+      after.lat,
+      after.lng,
+      after.countryCode,
+      after.country,
+      after.city,
+      after.district,
+      after.address,
+      after.microLocation,
+      after.timezone,
+      after.pianoType,
+      after.brand,
+      after.model,
+      after.finish,
+      after.status,
+      after.conditionRating,
+      after.conditionNotes,
+      JSON.stringify(after.issueTags),
+      after.isIndoor ? 1 : 0,
+      after.accessType,
+      JSON.stringify(after.rules),
+      JSON.stringify(after.hours),
+      after.photoUrl,
+      after.sourceUrl,
+      now,
+      nextVersion,
+      id
+    ),
+    c.env.DB.prepare(
+      `INSERT INTO piano_revisions (
+        id, piano_id, version, action, editor_name, editor_hash,
+        summary, changed_fields_json, before_data_json, after_data_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      revId,
+      id,
+      nextVersion,
+      action,
+      editorName,
+      actorHash,
+      patch.summary?.trim() || null,
+      JSON.stringify(changedFields),
+      JSON.stringify(before),
+      JSON.stringify(after),
+      now
+    ),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const updatedRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json({
+    piano: updatedRow ? rowToPiano(updatedRow) : null,
+    changedFields,
+    datasetVersion,
+  });
+});
+
+// 1-Tap Heartbeat Verification ("Still here & playable" or quick condition report)
+app.post('/api/pianos/:id/verify', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = verifyPianoSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid verification payload', details: parsed.error.flatten() }, 400);
+  }
+
+  const input = parsed.data;
+  const actorHash = await getActorHash(c, input.clientToken);
+  const limit = await checkRateLimit(c.env.DB, `verify:${actorHash}:${id}`, 4, 3600);
+  if (!limit.allowed) {
+    return c.json({ error: 'You already verified this piano recently. Thank you!' }, 429);
+  }
+
+  const current = await resolvePianoForWrite(c.env.DB, c.req.url, c.env.ASSETS, id);
+  if (!current) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  const before = pickEditableFields(current);
+  const after: PianoEditableFields = {
+    ...before,
+    status: input.status ?? before.status,
+    conditionRating:
+      input.conditionRating !== undefined ? input.conditionRating : before.conditionRating,
+    conditionNotes:
+      input.conditionNotes !== undefined ? input.conditionNotes : before.conditionNotes,
+    issueTags: input.issueTags !== undefined ? input.issueTags : before.issueTags,
+  };
+
+  const changedFields = computeChangedFields(before, after);
+  const now = new Date().toISOString();
+  const nextVersion = current.version + 1;
+  const revId = `rev-${crypto.randomUUID().slice(0, 12)}`;
+  const editorName = input.editorName?.trim() || 'Anonymous Pianist';
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE pianos SET
+        status = ?, condition_rating = ?, condition_notes = ?, issue_tags_json = ?,
+        verified_count = verified_count + 1, last_verified_at = ?, updated_at = ?, version = ?
+      WHERE id = ?`
+    ).bind(
+      after.status,
+      after.conditionRating,
+      after.conditionNotes,
+      JSON.stringify(after.issueTags),
+      now,
+      now,
+      nextVersion,
+      id
+    ),
+    c.env.DB.prepare(
+      `INSERT INTO piano_revisions (
+        id, piano_id, version, action, editor_name, editor_hash,
+        summary, changed_fields_json, before_data_json, after_data_json, created_at
+      ) VALUES (?, ?, ?, 'verify', ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      revId,
+      id,
+      nextVersion,
+      editorName,
+      actorHash,
+      input.summary?.trim() ||
+        (input.status === 'active'
+          ? 'Confirmed piano is present and playable'
+          : `Reported status: ${input.status}`),
+      JSON.stringify(changedFields.length > 0 ? changedFields : ['lastVerifiedAt']),
+      JSON.stringify(before),
+      JSON.stringify(after),
+      now
+    ),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const updatedRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json({
+    piano: updatedRow ? rowToPiano(updatedRow) : null,
+    datasetVersion,
+  });
+});
+
+// Wikipedia-style 1-Click Revert to any previous revision
+app.post('/api/pianos/:id/revert', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  const parsed = revertPianoSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid revert request' }, 400);
+  }
+
+  const input = parsed.data;
+  const actorHash = await getActorHash(c, input.clientToken);
+  const limit = await checkRateLimit(c.env.DB, `revert:${actorHash}`, 15, 3600);
+  if (!limit.allowed) {
+    return c.json({ error: 'Too many revert requests. Please wait.' }, 429);
+  }
+
+  const currentRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+  if (!currentRow) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  const targetRevRow = await c.env.DB.prepare(
+    'SELECT * FROM piano_revisions WHERE id = ? AND piano_id = ?'
+  )
+    .bind(input.revisionId, id)
+    .first<RevisionRow>();
+
+  if (!targetRevRow || !targetRevRow.after_data_json) {
+    return c.json({ error: 'Target revision not found or has no snapshot' }, 404);
+  }
+
+  const current = rowToPiano(currentRow);
+  const before = pickEditableFields(current);
+  const restored = JSON.parse(targetRevRow.after_data_json) as PianoEditableFields;
+  const changedFields = computeChangedFields(before, restored);
+
+  if (changedFields.length === 0) {
+    return c.json({ piano: current, unchanged: true });
+  }
+
+  const now = new Date().toISOString();
+  const nextVersion = current.version + 1;
+  const revId = `rev-${crypto.randomUUID().slice(0, 12)}`;
+  const editorName = input.editorName?.trim() || 'Anonymous Pianist';
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE pianos SET
+        name = ?, name_en = ?, aliases_json = ?, lat = ?, lng = ?,
+        country_code = ?, country = ?, city = ?, district = ?, address = ?,
+        micro_location = ?, timezone = ?, piano_type = ?, brand = ?, model = ?,
+        finish = ?, status = ?, condition_rating = ?, condition_notes = ?,
+        issue_tags_json = ?, is_indoor = ?, access_type = ?, rules_json = ?,
+        hours_json = ?, photo_url = ?, source_url = ?, updated_at = ?, version = ?
+      WHERE id = ?`
+    ).bind(
+      restored.name,
+      restored.nameEn ?? null,
+      JSON.stringify(restored.aliases ?? []),
+      restored.lat,
+      restored.lng,
+      restored.countryCode ?? 'ZZ',
+      restored.country,
+      restored.city,
+      restored.district ?? null,
+      restored.address ?? '',
+      restored.microLocation ?? '',
+      restored.timezone ?? 'UTC',
+      restored.pianoType ?? 'upright',
+      restored.brand ?? null,
+      restored.model ?? null,
+      restored.finish ?? null,
+      restored.status ?? 'active',
+      restored.conditionRating ?? null,
+      restored.conditionNotes ?? null,
+      JSON.stringify(restored.issueTags ?? []),
+      restored.isIndoor ? 1 : 0,
+      restored.accessType ?? 'free',
+      JSON.stringify(restored.rules ?? {}),
+      JSON.stringify(restored.hours ?? {}),
+      restored.photoUrl ?? null,
+      restored.sourceUrl ?? null,
+      now,
+      nextVersion,
+      id
+    ),
+    c.env.DB.prepare(
+      `INSERT INTO piano_revisions (
+        id, piano_id, version, action, editor_name, editor_hash,
+        summary, changed_fields_json, before_data_json, after_data_json, created_at
+      ) VALUES (?, ?, ?, 'revert', ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      revId,
+      id,
+      nextVersion,
+      editorName,
+      actorHash,
+      input.summary?.trim() || `Reverted to version v${targetRevRow.version}`,
+      JSON.stringify(changedFields),
+      JSON.stringify(before),
+      JSON.stringify(restored),
+      now
+    ),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const updatedRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json({
+    piano: updatedRow ? rowToPiano(updatedRow) : null,
+    datasetVersion,
+  });
+});
+
+// Lightweight free reverse geocoding proxy for "+ Add Piano" pin drop
+app.get('/api/geocode/reverse', async (c) => {
+  const lat = Number(c.req.query('lat'));
+  const lng = Number(c.req.query('lng'));
+  if (Number.isNaN(lat) || Number.isNaN(lng)) {
+    return c.json({ error: 'Valid lat and lng are required' }, 400);
+  }
+
+  try {
+    const resp = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+      {
+        signal: AbortSignal.timeout(4000),
+        headers: {
+          'User-Agent': 'PublicPianoMap/1.0 (https://publicpianomap.org)',
+          'Accept-Language': 'en,ja,zh-TW',
+        },
+      }
+    );
+    if (!resp.ok) {
+      return c.json({ ok: false });
+    }
+    const data = (await resp.json()) as {
+      display_name?: string;
+      name?: string;
+      address?: Record<string, string>;
+    };
+    const addr = data.address ?? {};
+    const countryCode = (addr.country_code ?? 'ZZ').toUpperCase();
+    const country = addr.country ?? '';
+    const city =
+      addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.state ?? '';
+    const district = addr.suburb ?? addr.city_district ?? addr.neighbourhood ?? null;
+    const timezone = guessTimezone(countryCode, lng);
+
+    return c.json({
+      ok: true,
+      suggestedName: data.name || addr.station || addr.building || addr.mall || '',
+      address: data.display_name ?? '',
+      countryCode,
+      country,
+      city,
+      district,
+      timezone,
+    });
+  } catch {
+    return c.json({ ok: false });
+  }
+});
+
+function guessTimezone(countryCode: string, lng: number): string {
+  const map: Record<string, string> = {
+    JP: 'Asia/Tokyo',
+    TW: 'Asia/Taipei',
+    KR: 'Asia/Seoul',
+    HK: 'Asia/Hong_Kong',
+    SG: 'Asia/Singapore',
+    GB: 'Europe/London',
+    FR: 'Europe/Paris',
+    DE: 'Europe/Berlin',
+    AT: 'Europe/Vienna',
+    CH: 'Europe/Zurich',
+    NL: 'Europe/Amsterdam',
+    CZ: 'Europe/Prague',
+    IT: 'Europe/Rome',
+    ES: 'Europe/Madrid',
+  };
+  if (map[countryCode]) return map[countryCode];
+  if (countryCode === 'US' || countryCode === 'CA') {
+    if (lng < -115) return 'America/Los_Angeles';
+    if (lng < -100) return 'America/Denver';
+    if (lng < -85) return 'America/Chicago';
+    return 'America/New_York';
+  }
+  if (countryCode === 'AU') {
+    return lng > 138 ? 'Australia/Sydney' : 'Australia/Perth';
+  }
+  return 'UTC';
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Dynamic Open Graph meta injection for ALL 9,300+ shared piano links (/p/:slug)
+app.get('/p/:slug', async (c) => {
+  await ensureInitialized(c.env.DB);
+  const slug = c.req.param('slug');
+  const row = await c.env.DB.prepare('SELECT * FROM pianos WHERE slug = ? OR id = ? LIMIT 1')
+    .bind(slug, slug)
+    .first<PianoRow>();
+
+  let piano: Piano | null = row ? rowToPiano(row) : null;
+  if (!piano) {
+    const baseIdx = await getBaseDatasetIndex(c.req.url, c.env.ASSETS);
+    piano = baseIdx.bySlug.get(slug) ?? baseIdx.byId.get(slug) ?? null;
+  }
+
+  if (!c.env.ASSETS) {
+    return c.redirect(`/?p=${encodeURIComponent(slug)}`);
+  }
+
+  const indexReq = new Request(new URL('/index.html', c.req.url));
+  const assetRes = await c.env.ASSETS.fetch(indexReq);
+  if (!piano || !assetRes.ok) {
+    return assetRes;
+  }
+
+  const title = `${piano.name} — Public Piano Map`;
+  const desc = [
+    `${piano.city}, ${piano.country}`,
+    piano.brand ? `${piano.brand}${piano.model ? ` ${piano.model}` : ''}` : piano.pianoType,
+    piano.microLocation || piano.address,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  let html = await assetRes.text();
+  html = html
+    .replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
+    .replace(
+      /<meta property="og:title" content=".*?" \/>/i,
+      `<meta property="og:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta property="og:description" content=".*?" \/>/i,
+      `<meta property="og:description" content="${escapeHtml(desc)}" />`
+    );
+
+  return new Response(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=60',
+    },
+  });
+});
+
+export default app;

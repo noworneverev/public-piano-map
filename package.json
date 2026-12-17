@@ -1,0 +1,42 @@
+{
+  "name": "public-piano-map",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Global, map-first, zero-login collaborative atlas of public and street pianos.",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json",
+    "db:migrate:local": "wrangler d1 migrations apply public-piano-map-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply public-piano-map-db --remote",
+    "db:seed:local": "wrangler d1 execute public-piano-map-db --local --file=./migrations/seed.sql",
+    "db:seed:remote": "wrangler d1 execute public-piano-map-db --remote --file=./migrations/seed.sql",
+    "db:reset:local": "npm run db:migrate:local && npm run db:seed:local",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.7.10",
+    "maplibre-gl": "^5.4.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "supercluster": "^8.0.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.3.0",
+    "@cloudflare/workers-types": "^4.20250429.0",
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/supercluster": "^7.1.3",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.3",
+    "wrangler": "^4.14.1"
+  }
+}

@@ -1,0 +1,527 @@
+import { useEffect, useRef, useState } from 'react';
+import { computeOpenState } from '../../shared/hours';
+import type { Piano, PianoType, SearchFilters } from '../../shared/types';
+import type { Translations } from '../lib/i18n';
+import {
+  searchWorldwidePlaces,
+  type PlaceSuggestion,
+  type ScoredPiano,
+} from '../lib/search';
+import {
+  CloseIcon,
+  GrandPianoIcon,
+  PianoKeysMark,
+  PinPointIcon,
+  SearchIcon,
+  SlidersIcon,
+  UprightPianoIcon,
+} from './Icons';
+
+interface SearchBarProps {
+  t: Translations;
+  filters: SearchFilters;
+  onChangeFilters: (next: SearchFilters) => void;
+  onResetFilters: () => void;
+  quickMatches: ScoredPiano[];
+  onSelectPiano: (piano: Piano) => void;
+  onSelectPlace: (place: PlaceSuggestion) => void;
+  onResetToWorld: () => void;
+}
+
+export function SearchBar({
+  t,
+  filters,
+  onChangeFilters,
+  onResetFilters,
+  quickMatches,
+  onSelectPiano,
+  onSelectPlace,
+  onResetToWorld,
+}: SearchBarProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [focused, setFocused] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [places, setPlaces] = useState<PlaceSuggestion[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  // Keyboard shortcut: "/" focuses search, "Escape" closes dropdown/popover
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === '/' && !inInput) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key === 'Escape') {
+        setFocused(false);
+        setShowMore(false);
+        inputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Close popovers on outside click
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setFocused(false);
+        setShowMore(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, []);
+
+  // Debounced Photon worldwide place lookup
+  useEffect(() => {
+    const q = filters.query.trim();
+    if (q.length < 2) {
+      setPlaces([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => {
+      searchWorldwidePlaces(q, ctrl.signal).then((res) => {
+        if (!ctrl.signal.aborted) setPlaces(res);
+      });
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [filters.query]);
+
+  const topPianos = filters.query.trim() ? quickMatches.slice(0, 5) : [];
+  const totalItems = topPianos.length + places.length;
+  const showDropdown = focused && filters.query.trim().length > 0 && totalItems > 0;
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [filters.query]);
+
+  const toggleType = (type: PianoType) => {
+    const exists = filters.pianoTypes.includes(type);
+    const pianoTypes = exists
+      ? filters.pianoTypes.filter((x) => x !== type)
+      : [...filters.pianoTypes, type];
+    onChangeFilters({ ...filters, pianoTypes });
+  };
+
+  const extraFilterCount = [
+    filters.goodConditionOnly,
+    filters.allowsEnsemble,
+    filters.allowsFilming,
+    filters.includeRemoved,
+    filters.withinBounds,
+    filters.pianoTypes.includes('digital'),
+  ].filter(Boolean).length;
+
+  const anyFilterActive =
+    filters.openNow ||
+    filters.pianoTypes.length > 0 ||
+    filters.indoorOnly ||
+    filters.freeAccessOnly ||
+    filters.verifiedRecentOnly ||
+    extraFilterCount > 0;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showDropdown) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % totalItems);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? totalItems - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      if (activeIndex < topPianos.length) {
+        onSelectPiano(topPianos[activeIndex].piano);
+        setFocused(false);
+        inputRef.current?.blur();
+      } else {
+        const place = places[activeIndex - topPianos.length];
+        if (place) {
+          onSelectPlace(place);
+          setFocused(false);
+          inputRef.current?.blur();
+        }
+      }
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-2 md:w-[404px] md:flex-none">
+      {/* Unified Brand + Search Command Bar */}
+      <div className="relative">
+        <div className="flex h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 shadow-[var(--shadow-control)] transition focus-within:border-[var(--accent)] md:h-11">
+          <button
+            type="button"
+            onClick={onResetToWorld}
+            title={t.brand}
+            className="flex shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-[var(--ink-primary)] transition hover:bg-[var(--bg-subtle)]"
+          >
+            <PianoKeysMark size={19} className="text-[var(--accent)]" />
+            <span className="font-editorial hidden text-[15px] font-semibold tracking-[-0.015em] sm:inline">
+              {t.brand}
+            </span>
+          </button>
+
+          <span className="hidden h-5 w-px bg-[var(--border-hairline)] sm:block" />
+
+          <SearchIcon size={15} className="shrink-0 text-[var(--ink-tertiary)]" />
+
+          <input
+            ref={inputRef}
+            type="text"
+            value={filters.query}
+            onFocus={() => setFocused(true)}
+            onKeyDown={handleKeyDown}
+            onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchPlaceholder}
+            className="search-bare-input h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none"
+          />
+
+          {filters.query ? (
+            <button
+              type="button"
+              onClick={() => {
+                onChangeFilters({ ...filters, query: '' });
+                inputRef.current?.focus();
+              }}
+              aria-label={t.clearSearch}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-tertiary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            >
+              <CloseIcon size={14} />
+            </button>
+          ) : (
+            <kbd className="font-mono-tabular hidden shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-tertiary)] sm:inline-block">
+              /
+            </kbd>
+          )}
+        </div>
+
+        {/* Instant Multi-Track Dropdown: Matching Pianos + Worldwide Places */}
+        {showDropdown && (
+          <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[65vh] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] py-1.5 shadow-[var(--shadow-panel)]">
+            {topPianos.length > 0 && (
+              <div>
+                <div className="px-3 py-1 text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
+                  {t.matchingPianos}
+                </div>
+                {topPianos.map(({ piano }, idx) => {
+                  const openState = computeOpenState(piano.hours, piano.timezone, piano.status);
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={piano.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        onSelectPiano(piano);
+                        setFocused(false);
+                        inputRef.current?.blur();
+                      }}
+                      className={`flex w-full items-start gap-2.5 px-3 py-2 text-left transition ${
+                        isActive ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]">
+                        {piano.pianoType === 'grand' ? (
+                          <GrandPianoIcon size={13} />
+                        ) : (
+                          <UprightPianoIcon size={13} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                          {piano.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[var(--ink-tertiary)]">
+                          <span className="truncate">
+                            {piano.city}, {piano.country}
+                          </span>
+                          {piano.brand && (
+                            <>
+                              <span>·</span>
+                              <span className="truncate">{piano.brand}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {openState.isOpen !== null && (
+                        <span
+                          className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ${
+                            openState.isOpen
+                              ? 'bg-[var(--status-active-soft)] text-[var(--status-active)]'
+                              : 'bg-[var(--bg-subtle)] text-[var(--ink-tertiary)]'
+                          }`}
+                        >
+                          {openState.isOpen ? t.openNow : t.closedNow}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {places.length > 0 && (
+              <div className={topPianos.length > 0 ? 'mt-1 border-t border-[var(--border-hairline)] pt-1' : ''}>
+                <div className="px-3 py-1 text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
+                  {t.jumpToPlace}
+                </div>
+                {places.map((place, pIdx) => {
+                  const idx = topPianos.length + pIdx;
+                  const isActive = idx === activeIndex;
+                  return (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        onSelectPlace(place);
+                        setFocused(false);
+                        inputRef.current?.blur();
+                      }}
+                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition ${
+                        isActive ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <PinPointIcon size={15} className="shrink-0 text-[var(--accent)]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                          {place.label}
+                        </div>
+                        {place.sublabel && (
+                          <div className="truncate text-[11.5px] text-[var(--ink-tertiary)]">
+                            {place.sublabel}
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Tactile Quick-Filter Capsule Ribbon (overflow isolated cleanly from Filters button) */}
+      <div className="relative flex min-w-0 items-center gap-1.5">
+        <div className="no-scrollbar filter-ribbon-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5">
+          <FilterChip
+            active={filters.openNow}
+            onClick={() => onChangeFilters({ ...filters, openNow: !filters.openNow })}
+            dotColor="var(--status-active)"
+          >
+            {t.filterOpenNow}
+          </FilterChip>
+
+          <FilterChip
+            active={filters.pianoTypes.includes('grand')}
+            onClick={() => toggleType('grand')}
+          >
+            {t.filterGrand}
+          </FilterChip>
+
+          <FilterChip
+            active={filters.pianoTypes.includes('upright')}
+            onClick={() => toggleType('upright')}
+          >
+            {t.filterUpright}
+          </FilterChip>
+
+          <FilterChip
+            active={filters.freeAccessOnly}
+            onClick={() =>
+              onChangeFilters({ ...filters, freeAccessOnly: !filters.freeAccessOnly })
+            }
+          >
+            {t.filterFree}
+          </FilterChip>
+
+          <FilterChip
+            active={filters.indoorOnly}
+            onClick={() => onChangeFilters({ ...filters, indoorOnly: !filters.indoorOnly })}
+          >
+            {t.filterIndoor}
+          </FilterChip>
+
+          <FilterChip
+            active={filters.verifiedRecentOnly}
+            onClick={() =>
+              onChangeFilters({
+                ...filters,
+                verifiedRecentOnly: !filters.verifiedRecentOnly,
+              })
+            }
+          >
+            {t.filterVerified}
+          </FilterChip>
+        </div>
+
+        {/* More Filters Trigger */}
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          className={`flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium shadow-[var(--shadow-control)] transition ${
+            showMore || extraFilterCount > 0
+              ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          <SlidersIcon size={13} />
+          <span>{t.moreFilters}</span>
+          {extraFilterCount > 0 && (
+            <span className="font-mono-tabular ml-0.5 rounded-full bg-[var(--accent)] px-1.5 text-[10px] text-white">
+              {extraFilterCount}
+            </span>
+          )}
+        </button>
+
+        {/* Structured Advanced Filters Popover */}
+        {showMore && (
+          <div className="absolute top-[calc(100%+6px)] right-0 z-50 w-[300px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-panel)]">
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-[12px] font-semibold tracking-[0.04em] text-[var(--ink-secondary)] uppercase">
+                {t.moreFilters}
+              </span>
+              {anyFilterActive && (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="text-[12px] font-medium text-[var(--accent)] hover:underline"
+                >
+                  {t.resetFilters}
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2 text-[13px]">
+              <ToggleRow
+                label={t.filterGoodCondition}
+                checked={filters.goodConditionOnly}
+                onChange={(v) => onChangeFilters({ ...filters, goodConditionOnly: v })}
+              />
+              <ToggleRow
+                label={t.filterEnsemble}
+                checked={filters.allowsEnsemble}
+                onChange={(v) => onChangeFilters({ ...filters, allowsEnsemble: v })}
+              />
+              <ToggleRow
+                label={t.filterFilming}
+                checked={filters.allowsFilming}
+                onChange={(v) => onChangeFilters({ ...filters, allowsFilming: v })}
+              />
+              <ToggleRow
+                label={t.filterDigital}
+                checked={filters.pianoTypes.includes('digital')}
+                onChange={() => toggleType('digital')}
+              />
+              <ToggleRow
+                label={t.withinMapArea}
+                checked={filters.withinBounds}
+                onChange={(v) => onChangeFilters({ ...filters, withinBounds: v })}
+              />
+              <ToggleRow
+                label={t.filterIncludeRemoved}
+                checked={filters.includeRemoved}
+                onChange={(v) => onChangeFilters({ ...filters, includeRemoved: v })}
+              />
+            </div>
+
+            <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5">
+              <label className="mb-1 block text-[11px] font-medium text-[var(--ink-tertiary)]">
+                {t.sortBy}
+              </label>
+              <select
+                value={filters.sortBy}
+                onChange={(e) =>
+                  onChangeFilters({
+                    ...filters,
+                    sortBy: e.target.value as SearchFilters['sortBy'],
+                  })
+                }
+                className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)]"
+              >
+                <option value="relevance">{t.sortRelevance}</option>
+                <option value="distance">{t.sortDistance}</option>
+                <option value="freshness">{t.sortFreshness}</option>
+                <option value="condition">{t.sortCondition}</option>
+                <option value="verified">{t.sortVerified}</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  dotColor,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  dotColor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium shadow-[var(--shadow-control)] transition ${
+        active
+          ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+      }`}
+    >
+      {dotColor && (
+        <span
+          className="h-1.5 w-1.5 rounded-full"
+          style={{ backgroundColor: active ? '#4ade80' : dotColor }}
+        />
+      )}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+function ToggleRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-2 py-0.5">
+      <span className="text-[var(--ink-primary)]">{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-4 w-4 accent-[var(--accent)]"
+      />
+    </label>
+  );
+}
