@@ -1,0 +1,344 @@
+# Public Piano Map — Full Regional Atlas Reference
+
+Updated: 2026-12-20 · Total active locations: 9,366 across 131 countries.
+Interactive map: https://noworneverev.github.io/public-piano-map/
+CC0 GeoJSON feed: https://map.public-piano-map.workers.dev/api/pianos.geojson
+
+## Japan Flagship Street, Station & Airport Pianos (712 total)
+
+- **東京都庁 南展望室 おもいでピアノ** (Tokyo Metropolitan Government Building South Observatory) — Tokyo, Japan (35.68949, 139.69171)
+  - Specs: grand · Yamaha C3 / Kusama Edition · Hours: 10:00–12:00, 14:00–16:00 (Asia/Tokyo)
+  - Exact location: 第一本庁舎 45F 南展望室中央（1F 南展望室専用エレベーターで無料入場・手荷物検査あり）
+  - Notes: 1人5分以内。10:00〜12:00 / 14:00〜16:00 の時間帯で開放。第1・第3火曜は休室。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=tokyo-metropolitan-government-south-observatory
+- **京都駅ビル 7F 東広場 ピアノ** (Kyoto Station Building 7F East Square) — Kyoto, Japan (34.98585, 135.75877)
+  - Specs: grand · Yamaha C3 · Hours: 10:00–19:00 (Asia/Tokyo)
+  - Exact location: JR京都駅ビル 東ゾーン 7F 東広場（中央口から大階段または東側エスカレーターで7Fへ）
+  - Notes: 雨天・強風時は閉鎖される場合あり。1人10分・1曲目安。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kyoto-station-building-7f-east-square
+- **羽田空港 第1ターミナル 2F マーケットプレイス** (Haneda Airport Terminal 1 Marketplace) — Tokyo, Japan (35.54939, 139.78447)
+  - Specs: grand · Yamaha C3X · Hours: 09:00–20:00 (Asia/Tokyo)
+  - Exact location: 第1ターミナル 2F 出発ロビー中央 マーケットプレイス吹き抜けエリア（保安検査場外）
+  - Notes: 1回10分以内。フライト案内アナウンスの妨げにならない音量で演奏。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=haneda-airport-terminal-1-marketplace
+- **大阪ステーションシティ 5F 時空の広場** (Osaka Station City Toki-no-Hiroba) — Osaka, Japan (34.70249, 135.49595)
+  - Specs: grand · Kawai GX-2 · Hours: 10:00–20:00 (Asia/Tokyo)
+  - Exact location: JR大阪駅 橋上駅舎 5F 時空（とき）の広場 金時計・銀時計の間（改札外）
+  - Notes: 半屋外のため強風・豪雨時やイベント開催時はカバーが掛けられ休止。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=osaka-station-city-toki-no-hiroba
+- **渋谷マークシティ 4F アベニュー広場** (Shibuya Mark City 4F Avenue Square) — Tokyo, Japan (35.65814, 139.69878)
+  - Specs: upright · Yamaha YU11 · Hours: 10:00–21:00 (Asia/Tokyo)
+  - Exact location: ウエストモール 4F アベニュー広場（京王井の頭線 渋谷駅中央口直結、エスカレーター上がってすぐ）
+  - Notes: 1人10分を目安に譲り合って演奏。商業施設のため歌唱・他楽器の合奏は不可。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=shibuya-mark-city-avenue-square
+- **横浜ランドマークプラザ 1F ガーデンスクエア** (Yokohama Landmark Plaza 1F Garden Square) — Yokohama, Japan (35.45501, 139.63169)
+  - Specs: grand · Yamaha C5 · Hours: 11:00–20:00 (Asia/Tokyo)
+  - Exact location: ランドマークプラザ 1F サカタのタネ ガーデンスクエア（みなとみらい駅徒歩3分）
+  - Notes: 大型吹き抜けのため強打を避けて演奏。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=yokohama-landmark-plaza-garden-square
+- **神戸三宮 さんちか 夢広場 ストリートピアノ** (Kobe Sannomiya Santica Yume Hiroba) — Kobe, Japan (34.69292, 135.19528)
+  - Specs: upright · Yamaha U1H · Hours: 10:00–20:00 (Asia/Tokyo)
+  - Exact location: 三宮地下街「さんちか」中央 夢広場（JR・阪急・阪神 三宮駅直結）
+  - Notes: 神戸市ストリートピアノ設置点。第3水曜は休館日の場合あり。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kobe-sannomiya-santica-yume-hiroba
+- **東京駅 丸の内地下南口 動輪の広場** (Tokyo Station Marunouchi Underground South) — Tokyo, Japan (35.68089, 139.76524)
+  - Specs: upright · Kawai K-300 · Hours: 10:00–20:00 (Asia/Tokyo)
+  - Exact location: JR東京駅 丸の内地下南口 改札外すぐ・動輪の広場脇（イベント開催時は一時休止あり）
+  - Notes: イベント設営日や混雑時は開放休止となる場合あり。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=tokyo-station-marunouchi-dorin-square
+- **JR札幌駅 東コンコース 駅ピアノ** (JR Sapporo Station East Concourse) — Sapporo, Japan (43.06866, 141.35185)
+  - Specs: upright · Yamaha YU33 · Hours: 09:00–20:00 (Asia/Tokyo)
+  - Exact location: JR札幌駅 1F 東コンコース南口寄り（改札外・みどりの窓口付近）
+  - Notes: 1人10分以内。冬期は特に観光客の鑑賞が多い。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=jr-sapporo-station-east-concourse
+- **金沢駅 もてなしドーム 地下広場ピアノ** (Kanazawa Station Motenashi Dome Plaza) — Kanazawa, Japan (36.57806, 136.64866)
+  - Specs: grand · Yamaha C3 · Hours: 09:00–20:00 (Asia/Tokyo)
+  - Exact location: JR金沢駅 兼六園口（東口）鼓門の真下・もてなしドーム地下広場
+  - Notes: イベント開催時は休止。1人10分以内。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kanazawa-station-motenashi-dome
+- **なんばウォーク クジラパーク 地下街ピアノ** (Namba Walk Kujira Park Underground) — Osaka, Japan (34.66694, 135.50305)
+  - Specs: upright · Yamaha b113 · Hours: 10:00–21:00 (Asia/Tokyo)
+  - Exact location: なんばウォーク 1番街・2番街の間 クジラパーク広場（地下鉄なんば駅直結）
+  - Notes: 奇数月の第3水曜は施設休館日のため利用不可。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=osaka-namba-walk-kujira-park
+- **成田国際空港 第2ターミナル 3F 出発ロビー** (Narita International Airport Terminal 2) — Narita, Japan (35.77316, 140.38748)
+  - Specs: upright · Yamaha U1 · Hours: 08:00–21:00 (Asia/Tokyo)
+  - Exact location: 第2ターミナル 本館 3F 北側展望エリア付近（制限エリア外）
+  - Notes: 出発前後の乗客が利用。三脚設置は通行の妨げにならない範囲で。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=narita-airport-terminal-2-departure
+- **川崎アゼリア サンライト広場 ストリートピアノ** (Kawasaki Azalea Sunlight Plaza) — Kawasaki, Japan (35.53139, 139.69873)
+  - Specs: upright · Yamaha U3H · Hours: 10:00–21:00 (Asia/Tokyo)
+  - Exact location: JR川崎駅 東口地下街 アゼリア中央 サンライト広場（階段下・無料エリア）
+  - Notes: 1人10分以内。混雑時は待機列に並んで交代。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kawasaki-azalea-sunlight-plaza
+- **名古屋 セントラルパーク地下街 街角ピアノ** (Nagoya Sakae Central Park Underground) — Nagoya, Japan (35.17173, 136.90837)
+  - Specs: upright · Kawai CL-4E · Hours: 10:00–21:00 (Asia/Tokyo)
+  - Exact location: 久屋大通駅・栄駅直結 セントラルパーク地下街 パークスクエア付近
+  - Notes: 10分交代制。音量控えめに配慮。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=nagoya-sakae-central-park-piano
+- **那覇空港 ふくぎホール 空港ピアノ** (Naha Airport Fukugi Hall Piano) — Naha, Japan (26.20641, 127.64652)
+  - Specs: upright · Yamaha YU11 · Hours: 08:00–21:00 (Asia/Tokyo)
+  - Exact location: 那覇空港 際内連結ターミナル 2F ふくぎホール（保安検査場外）
+  - Notes: 空港内アナウンスに配慮して演奏。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=naha-airport-international-concourse
+- **関西国際空港 第1ターミナル 1F 到着ロビー** (Kansai International Airport Terminal 1) — Izumisano, Japan (34.43417, 135.24417)
+  - Specs: upright · Yamaha YU11 · Hours: 07:00–22:00 (Asia/Tokyo)
+  - Exact location: 第1ターミナル 1F 国際線到着ロビー南側付近（一般エリア）
+  - Notes: 深夜早朝は施錠。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kansai-international-airport-t1
+- **福岡 天神地下街 イベントコーナー ピアノ** (Fukuoka Tenjin Underground Mall) — Fukuoka, Japan (33.59036, 130.39925)
+  - Specs: upright · Yamaha U1 · Hours: 10:00–20:00 (Asia/Tokyo)
+  - Exact location: 天神地下街 1番街イベントスペース付近（地下鉄天神駅直結）
+  - Notes: 商業施設規定に従い大音量演奏不可。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=fukuoka-tenjin-underground-piano
+- **広島 紙屋町シャレオ 中央広場ピアノ** (Hiroshima Kamiyacho Shareo Central Plaza) — Hiroshima, Japan (34.39547, 132.45739)
+  - Specs: grand · Yamaha C3 · Hours: 10:00–20:00 (Asia/Tokyo)
+  - Exact location: 紙屋町地下街シャレオ 中央広場（アストラムライン県庁前駅すぐ）
+  - Notes: イベント開催日は利用制限あり。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=hiroshima-kamiyacho-shareo-piano
+- **JR仙台駅 2F 杜の陽だまりガレリア** (JR Sendai Station 2F Galleria) — Sendai, Japan (38.26013, 140.88244)
+  - Specs: upright · Yamaha YUS1 · Hours: 10:00–19:00 (Asia/Tokyo)
+  - Exact location: JR仙台駅 2F 東西自由通路 杜の陽だまりガレリア（改札外）
+  - Notes: 混雑時は1曲5分目安で交代。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=jr-sendai-station-stained-glass
+
+### Additional Japanese Airport Pianos
+- 大阪モノレール 大阪空港駅 (Osaka Monorail Osaka Airport Station) — Ikeda (34.7911, 135.4422) · https://noworneverev.github.io/public-piano-map/?p=ikeda-osaka-monorail-osaka-airport-station
+- Osaka International Airport Terminal Building — Toyonaka (34.7900, 135.4422) · https://noworneverev.github.io/public-piano-map/?p=toyonaka-osaka-international-airport-terminal-building
+- New Chitose Airport — Chitose (42.7874, 141.6795) · https://noworneverev.github.io/public-piano-map/?p=chitose-new-chitose-airport
+- Kobe Airport — Kobe (34.6367, 135.2287) · https://noworneverev.github.io/public-piano-map/?p=kobe-kobe-airport
+- 富山きときと空港ストリートピアノ (Toyama Kitokito Airport) — 富山市 (36.6490, 137.1872) · https://noworneverev.github.io/public-piano-map/?p=toyama-kitokito-airport
+- 仙台空港ビル (Sendai Airport Terminal Building) — Natori (38.1445, 140.9228) · https://noworneverev.github.io/public-piano-map/?p=natori-sendai-airport-terminal-building
+- ANA 沖縄(那覇)空港 - Okinawa(Naha) Airport (ANA Okinawa Naha Airport) — Naha (26.2155, 127.6534) · https://noworneverev.github.io/public-piano-map/?p=naha-ana-okinawa-naha-airport
+- 羽田空港 (Haneda Airport) — Kyoto (34.9935, 135.7532) · https://noworneverev.github.io/public-piano-map/?p=kyoto-haneda-airport
+- 羽田空港第2ターミナル (Haneda Airport Terminal 2) — Ota (35.5527, 139.7874) · https://noworneverev.github.io/public-piano-map/?p=ota-haneda-airport-terminal-2
+- 羽田空港 Tokyo International Airport (Tokyo International Airport) — Ota (35.5616, 139.7246) · https://noworneverev.github.io/public-piano-map/?p=ota-tokyo-international-airport
+- 鳥取砂丘コナン空港 (Tottori Sand Dunes Conan Airport) — Tottori (35.5021, 134.2312) · https://noworneverev.github.io/public-piano-map/?p=tottori-tottori-sand-dunes-conan-airport
+- セントレア中部国際空港 (Chubu Centrair International Airport) — Chita (34.9646, 136.8345) · https://noworneverev.github.io/public-piano-map/?p=chita-chubu-centrair-international-airport
+- 北九州空港旅客ターミナルビル (Kitakyushu Airport Passenger Terminal) — Kitakyushu (33.8397, 131.0318) · https://noworneverev.github.io/public-piano-map/?p=kitakyushu-kitakyushu-airport-passenger-terminal
+- 白浜空港 (Shirahama Airport) — Nishimuro County (33.6622, 135.3604) · https://noworneverev.github.io/public-piano-map/?p=nishimuro-county-shirahama-airport
+- ANA 米子空港 - Yonago Airport (Yonago Airport) — Sakaiminato (35.5006, 133.2451) · https://noworneverev.github.io/public-piano-map/?p=sakaiminato-yonago-airport
+- Toyama Kitokito Airport Street Piano — 富山市 (36.6454, 137.1932) · https://noworneverev.github.io/public-piano-map/?p=toyama-kitokito-airport-street-piano
+- Kagoshima Airport Piano — 霧島市 (31.8032, 130.7172) · https://noworneverev.github.io/public-piano-map/?p=kagoshima-airport-piano
+- Aso Kumamoto Airport Street Piano — 益城町 (32.8362, 130.8554) · https://noworneverev.github.io/public-piano-map/?p=aso-kumamoto-airport-street-piano
+- Haneda Airport International Terminal Station — Ota (35.5475, 139.7690) · https://noworneverev.github.io/public-piano-map/?p=ota-haneda-airport-international-terminal-station
+- Haneda Airport Terminal 3 — Ota (35.5450, 139.7671) · https://noworneverev.github.io/public-piano-map/?p=ota-haneda-airport-terminal-3
+
+## Taiwan Public Pianos (25 total)
+
+- **台北車站 1F 大廳公共鋼琴** (Taipei Main Station 1F Main Hall) — Taipei, Taiwan (25.04776, 121.51706)
+  - Specs: upright · Yamaha U3 · Hours: 09:00–21:00 (Asia/Taipei)
+  - Exact location: 1F 黑白棋盤大廳東側／東南角大鐘下（免費非付費區，近東二門與售票處）
+  - Notes: 請依現場告示輪流彈奏（建議每人 10–15 分鐘）；大廳舉辦大型活動時會暫時移置或加鎖。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taipei-main-station-1f-hall
+- **高雄衛武營國家藝術文化中心 榕樹廣場** (Weiwuying National Kaohsiung Center for the Arts) — Kaohsiung, Taiwan (22.62273, 120.34224)
+  - Specs: grand · Yamaha C3 · Hours: 11:00–21:00 (Asia/Taipei)
+  - Exact location: 1F 榕樹廣場東側／音樂廳入口旁半戶外弧形屋頂下（捷運衛武營站 6 號出口直達）
+  - Notes: 遇豪雨、颱風或館方特別演出彩排時會暫時上鎖保護。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kaohsiung-weiwuying-banyan-plaza
+- **高雄捷運 美麗島站 光之穹頂公共鋼琴** (Kaohsiung MRT Formosa Boulevard Dome of Light) — Kaohsiung, Taiwan (22.63139, 120.30195)
+  - Specs: grand · Kawai GL-30 · Hours: 09:00–21:00 (Asia/Taipei)
+  - Exact location: B1 光之穹頂穿堂大廳中心側（非付費區，紅橘線轉乘大廳）
+  - Notes: 穹頂燈光秀進行期間請暫停演奏數分鐘。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=kaohsiung-mrt-formosa-boulevard-dome-of-light
+- **臺鐵臺南車站 B1 穿堂層公共鋼琴** (Tainan Station B1 Concourse Piano) — Tainan, Taiwan (22.99714, 120.21297)
+  - Specs: upright · Yamaha U30A · Hours: 08:00–21:00 (Asia/Taipei)
+  - Exact location: B1 地下穿堂層中央大廳（非付費區，連通前後站通道）
+  - Notes: 週末常聚集聽眾與學生合奏，請遵守每次 15 分鐘輪替禮儀。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=tainan-railway-station-b1-concourse
+- **台北捷運 大安森林公園站 陽光大廳** (Taipei MRT Daan Park Station Sunshine Hall) — Taipei, Taiwan (25.03329, 121.53565)
+  - Specs: upright · Kawai K-300 · Hours: 10:00–20:00 (Asia/Taipei)
+  - Exact location: B1 下沉式陽光大廳靠近水幕瀑布廣場（免進捷運閘門，2號／3號出口方向）
+  - Notes: 免刷卡入站。請留意現場維修或活動檔期公告。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taipei-mrt-daan-park-sunshine-hall
+- **桃園國際機場 第二航廈 5F 南側觀景台旁** (Taoyuan International Airport T2 South Observatory) — Taoyuan, Taiwan (25.07773, 121.23282)
+  - Specs: grand · Yamaha GB1K · Hours: 07:00–22:00 (Asia/Taipei)
+  - Exact location: 第二航廈 5F 南側「台灣玩藝大街」往觀景台入口旁（非管制區，免機票皆可進入）
+  - Notes: 非管制區免費開放，搭機場捷運至 A13 站即可抵達。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taoyuan-international-airport-t2-observatory
+- **臺鐵臺中車站 2F 驗票區內公共鋼琴** (Taichung Railway Station 2F Paid Concourse) — Taichung, Taiwan (24.13691, 120.68501)
+  - Specs: upright · Kawai K-200 · Hours: 08:00–21:00 (Asia/Taipei) · Inside ticket gate
+  - Exact location: 高架新站 2F 剪票口內大廳（未搭車民眾可憑證件至服務台免費換領 1 小時月台證進入）
+  - Notes: 位於驗票閘門內！非乘車旅客請攜帶身分證件向站務服務台免費換領 1 小時換證入場。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taichung-railway-station-2f-concourse
+- **台北大巨蛋 遠東 Garden City 共享鋼琴** (Taipei Dome Far Eastern Garden City) — Taipei, Taiwan (25.04225, 121.56002)
+  - Specs: upright · Yamaha JU109 · Hours: 11:00–21:30 (Asia/Taipei)
+  - Exact location: B2 花園綠廊美食街開放休憩區（捷運國父紀念館站 5 號出口連通道進入）
+  - Notes: 商場空間請維持優雅音量，球賽或演唱會散場人潮時請留意動線。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taipei-dome-far-eastern-garden-city
+- **板橋車站 B1 環球購物中心連通道鋼琴** (Banqiao Station B1 Concourse) — New Taipei, Taiwan (25.01425, 121.46374)
+  - Specs: upright · Yamaha U1 · Hours: 11:00–21:00 (Asia/Taipei)
+  - Exact location: B1 台鐵與捷運板南線轉乘廣場旁開放中庭（免進閘門）
+  - Notes: 請避免影響商場廣播與動線。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=new-taipei-banqiao-station-b1
+- **臺北流行音樂中心 文化館大廳** (Taipei Music Center Cultural Cube) — Taipei, Taiwan (25.05226, 121.59858)
+  - Specs: upright · Yamaha U1 · Hours: Tue–Sun 10:00–18:00 (Closed Mon) (Asia/Taipei)
+  - Exact location: 文化館 1F 公共大廳（免費區，無需購買常設展門票；週一休館）
+  - Notes: 週一休館，依北流文化館開放時間調整。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taipei-music-center-cultural-cube
+- **新竹巨城 Big City 共享鋼琴** (Hsinchu Big City Mall Public Piano) — Hsinchu, Taiwan (24.80992, 120.97490)
+  - Specs: upright · Yamaha U1 · Hours: Sun–Thu 11:00–21:30, Fri–Sat 11:00–22:00 (Asia/Taipei)
+  - Exact location: 1F 中央廣場噴水池側邊廊道（偶視館內檔期微調至 4F 美食街旁）
+  - Notes: 配合巨城營業時間開放。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=hsinchu-big-city-public-piano
+- **台中漁人町日本星光市集 公共鋼琴** (Taichung Fishermen Market Street Piano) — Taichung, Taiwan (24.14765, 120.62958)
+  - Specs: upright · Yamaha U1 · Hours: Thu–Sun 17:00–23:00 (Asia/Taipei)
+  - Exact location: 市集主舞台側邊木質廊道下（半戶外空間）
+  - Notes: 配合市集週四至週日傍晚開放，雨天視現場狀況加蓋琴套。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=taichung-fishermens-market-piano
+- **花蓮曼波園區 農好基地共享鋼琴** (Hualien Mambo Park Nonghao Base) — Hualien, Taiwan (24.02263, 121.63051)
+  - Specs: upright · Yamaha U1 · Hours: Tue–Sun 09:00–17:00 (Asia/Taipei)
+  - Exact location: 農好基地室內展廳與戶外草地旁（室內琴狀況較穩定，戶外琴受海風影響較大）
+  - Notes: 週一休館，請愛惜木質琴身避免海風濕手觸碰。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=hualien-mambo-park-nonghao-base
+- **宜蘭羅東文化工場 棚架廣場鋼琴** (Luodong Cultural Working House) — Yilan, Taiwan (24.67081, 121.76238)
+  - Specs: upright · Kawai BL-31 · Hours: 09:00–17:00 (Asia/Taipei)
+  - Exact location: 1F 半戶外棚架大廣場靠近服務台側
+  - Notes: 雨勢較大時會暫停開放。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=yilan-luodong-cultural-working-house
+
+## Europe Flagship Station & Cultural Hall Pianos (3,200+ total)
+
+- **London St. Pancras International — The Arcade** (London St. Pancras International) — London, United Kingdom (51.53192, -0.12636)
+  - Specs: upright · Yamaha U1 / Elton John Signed · Hours: 06:00–23:00 (Europe/London)
+  - Exact location: Ground floor main shopping arcade outside Eurostar arrivals (including Sir Elton John’s signed Yamaha)
+  - Notes: Multiple pianos along the arcade; expect a short queue on weekends.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=london-st-pancras-international-arcade
+- **Paris Gare de Lyon — Hall 2 (SNCF)** (Paris Gare de Lyon Hall 2) — Paris, France (48.84430, 2.37438)
+  - Specs: upright · Yamaha b2 / SNCF Edition · Hours: 05:30–23:30 (Europe/Paris)
+  - Exact location: Hall 2 main departure concourse, near Tracks 5–9 (outside ticket barriers)
+  - Notes: Open to all travelers. Very lively acoustics in Hall 2.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=paris-gare-de-lyon-hall-2
+- **Paris Gare du Nord — Grandes Lignes (SNCF)** (Paris Gare du Nord Main Concourse) — Paris, France (48.88095, 2.35531)
+  - Specs: upright · Yamaha b2 · Hours: 05:30–23:30 (Europe/Paris)
+  - Exact location: Mainline concourse near Platform 12–15 (before Eurostar security)
+  - Notes: Keep bags close while playing; busy international station.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=paris-gare-du-nord-concourse
+- **Amsterdam Centraal — IJ-passage (NS)** (Amsterdam Central Station IJ-passage) — Amsterdam, Netherlands (52.37913, 4.90027)
+  - Specs: upright · Yamaha U1 · Hours: 06:30–23:00 (Europe/Amsterdam)
+  - Exact location: IJ-passage non-paid pedestrian tunnel on the waterfront side (no OV-chipkaart needed)
+  - Notes: Located outside the ticket gates in IJ-passage.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=amsterdam-centraal-ij-passage
+- **Wien Hauptbahnhof — Haupthalle** (Vienna Central Station Main Hall) — Vienna, Austria (48.18518, 16.37645)
+  - Specs: grand · Bösendorfer 185VC · Hours: 07:00–22:00 (Europe/Vienna)
+  - Exact location: Main station hall near ÖBB Info Point & BahnhofCity arcade
+  - Notes: Open daily during station mall hours.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=vienna-hauptbahnhof-main-hall
+- **London Canary Wharf — Jubilee Place** (London Canary Wharf Jubilee Place) — London, United Kingdom (51.50378, -0.01858)
+  - Specs: upright · Yamaha U1 · Hours: 08:00–21:00 (Europe/London)
+  - Exact location: Lower mall level in Jubilee Place atrium, steps from Canary Wharf Jubilee Line exit
+  - Notes: Free public access inside the shopping mall.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=london-canary-wharf-jubilee-place
+- **München Gasteig HP8 — Halle E** (Munich Gasteig HP8 Hall E) — Munich, Germany (48.11739, 11.55159)
+  - Specs: grand · Steinway & Sons Model O · Hours: 10:00–21:00 (Europe/Berlin)
+  - Exact location: Halle E public library foyer ground floor, adjacent to Isarphilharmonie
+  - Notes: Closed during ticketed foyer concerts; free entry to Halle E.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=munich-gasteig-hp8-hall-e
+- **Paris Gare Montparnasse — Hall 1 (SNCF)** (Paris Gare Montparnasse Hall 1) — Paris, France (48.84117, 2.32051)
+  - Specs: upright · Yamaha U1 · Hours: 06:00–23:00 (Europe/Paris)
+  - Exact location: Hall 1 Mezzanine level overlooking mainline platforms
+  - Notes: Free access inside main hall.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=paris-gare-montparnasse-hall-1
+- **Edinburgh Waverley Station — Main Concourse** (Edinburgh Waverley Station) — Edinburgh, United Kingdom (55.95200, -3.18997)
+  - Specs: upright · Yamaha U1 · Hours: 07:00–22:00 (Europe/London)
+  - Exact location: Main concourse outside ticket office beneath the glass canopy
+  - Notes: Very popular during Edinburgh Fringe in August.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=edinburgh-waverley-station-concourse
+- **Praha hlavní nádraží — Fantova budova** (Prague Main Station Art Nouveau Hall) — Prague, Czechia (50.08312, 14.43528)
+  - Specs: upright · Petrof P 125 · Hours: 07:00–22:00 (Europe/Prague)
+  - Exact location: Historic Art Nouveau dome hall (Fantova budova) mezzanine level
+  - Notes: Part of Prague’s Piana na ulici tradition.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=prague-main-station-fantova-hall
+- **Zürich Hauptbahnhof — Querhalle** (Zurich Main Station Main Hall) — Zurich, Switzerland (47.37786, 8.54033)
+  - Specs: upright · Schimmel C116 · Hours: 07:00–22:00 (Europe/Zurich)
+  - Exact location: Side gallery off the grand hall near Bahnhofstrasse exit
+  - Notes: Sometimes relocated during Bahnhofhalle markets.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=zurich-hauptbahnhof-shopville
+- **London Euston Station — Main Concourse** (London Euston Station) — London, United Kingdom (51.52819, -0.13367)
+  - Specs: upright · Yamaha b1 · Hours: 07:00–22:00 (Europe/London)
+  - Exact location: Upper balcony / concourse east side near coffee kiosks
+  - Notes: Check balcony near Platforms 1–3.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=london-euston-station-concourse
+- **Lyon Part-Dieu — Hall Principal (SNCF)** (Lyon Part-Dieu Station) — Lyon, France (45.76060, 4.85941)
+  - Specs: upright · Yamaha b2 · Hours: 06:00–23:00 (Europe/Paris)
+  - Exact location: Ground floor central concourse near Place Béraudier entrance
+  - Notes: Standard SNCF station etiquette.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=lyon-part-dieu-main-concourse
+- **Berlin Hauptbahnhof — Passage** (Berlin Central Station) — Berlin, Germany (52.52508, 13.36940)
+  - Specs: upright · C. Bechstein Academy A114 · Hours: 08:00–21:00 (Europe/Berlin)
+  - Exact location: Ground level (EG) central mall atrium near Europaplatz entrance
+  - Notes: Availability can rotate between upper and ground floors.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=berlin-hauptbahnhof-europaplatz
+
+## North America & Asia-Pacific Flagship Public Pianos (4,600+ total)
+
+- **New York — Bryant Park Upper Terrace** (New York Bryant Park Upper Terrace) — New York, United States (40.75360, -73.98323)
+  - Specs: upright · Yamaha P22 · Hours: 09:00–20:00 (Weather permitting) (America/New_York)
+  - Exact location: Upper Terrace west side near the Josephine Shaw Lowell Memorial Fountain (outdoor)
+  - Notes: Seasonal open access (May–October + mild days); covered when raining or freezing.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=nyc-bryant-park-upper-terrace
+- **Singapore — Changi Airport Terminal 3** (Singapore Changi Airport Terminal 3) — Singapore, Singapore (1.35634, 103.98643)
+  - Specs: grand · Yamaha C3X · Hours: 08:00–22:00 (Asia/Singapore)
+  - Exact location: Terminal 3 Departure Hall Level 2 south wing (public landside area)
+  - Notes: Public area accessible from Changi Airport MRT.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=singapore-changi-airport-t3-atrium
+- **New York — World Trade Center Oculus** (New York WTC Oculus Concourse) — New York, United States (40.71148, -74.01143)
+  - Specs: upright · Yamaha U1 · Hours: 08:00–21:00 (America/New_York)
+  - Exact location: Main marble concourse north gallery (Sing for Hope artist piano installation)
+  - Notes: Free public access inside transit hub.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=nyc-world-trade-center-oculus
+- **인천국제공항 제1여객터미널 밀레니엄홀 그랜드피아노** (Incheon International Airport T1 Millennium Hall) — Incheon / Seoul, South Korea (37.44926, 126.45134)
+  - Specs: grand · Samick / Seiler Concert Grand · Hours: 09:00–20:00 (Between scheduled shows) (Asia/Seoul)
+  - Exact location: Terminal 1 1F Central Millennium Hall Atrium (landside, open to all visitors)
+  - Notes: Reserved during scheduled airport concert slots (typically 15:30–17:00).
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=seoul-incheon-airport-t1-millennium-hall
+- **香港 西九文化區 藝術公園公共鋼琴** (Hong Kong West Kowloon Cultural District) — Hong Kong, Hong Kong (22.30101, 114.15662)
+  - Specs: upright · Yamaha U1 · Hours: 09:00–21:00 (Asia/Hong_Kong)
+  - Exact location: 海濱長廊近自由空間 Freespace 入口有蓋柱廊下（近維多利亞港海景）
+  - Notes: 暴雨或三號以上風球期間關閉。
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=hong-kong-west-kowloon-freespace
+- **Vancouver — YVR Airport Spirit of Haida Gwaii** (Vancouver International Airport YVR) — Richmond / Vancouver, Canada (49.19470, -123.17919)
+  - Specs: grand · Yamaha GC1 · Hours: 06:00–23:00 (America/Vancouver)
+  - Exact location: International Terminal Level 3 Departures pre-security near food court & check-in
+  - Notes: Pre-security, free for all visitors.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=vancouver-yvr-international-terminal
+- **Toronto — Union Station West Wing** (Toronto Union Station West Wing) — Toronto, Canada (43.64524, -79.38063)
+  - Specs: grand · Yamaha C3 · Hours: 08:00–21:00 (America/Toronto)
+  - Exact location: West Wing heritage hall near Front St entrance & UP Express corridor
+  - Notes: Occasionally reserved for Union Summer/Winter concerts.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=toronto-union-station-west-wing
+- **Sydney — Central Station Grand Concourse** (Sydney Central Station Grand Concourse) — Sydney, Australia (-33.88323, 151.20673)
+  - Specs: upright · Yamaha U1 · Hours: 07:00–22:00 (Australia/Sydney)
+  - Exact location: Grand Concourse heritage sandstone hall outside Platform 1–12 barriers
+  - Notes: Outside Opal card gates, free for everyone.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=sydney-central-station-grand-concourse
+- **서울 스타필드 코엑스몰 별마당 인근 피아노** (Seoul Starfield COEX Mall Public Piano) — Seoul, South Korea (37.51012, 127.05981)
+  - Specs: upright · Young Chang U121 · Hours: 10:30–21:30 (Asia/Seoul)
+  - Exact location: B1 Live Plaza atrium corridor near Samseong Station exit 6
+  - Notes: 10 minutes per person during peak hours.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=seoul-starfield-coex-mall-piano
+- **Melbourne — Queen Victoria Village Atrium** (Melbourne QV Atrium Public Piano) — Melbourne, Australia (-37.81063, 144.96521)
+  - Specs: upright · Kawai K-200 · Hours: 09:00–21:00 (Australia/Melbourne)
+  - Exact location: QV Square covered courtyard off Swanston St, directly opposite State Library Victoria
+  - Notes: Covered courtyard, locked overnight.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=melbourne-flinders-queen-victoria
+- **Boston — South Station Great Hall** (Boston South Station) — Boston, United States (42.35192, -71.05514)
+  - Specs: upright · Steinway / Boston UP-118E · Hours: 07:00–22:00 (America/New_York)
+  - Exact location: Main passenger concourse east corner near Summer St doors
+  - Notes: Open to the general public.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=boston-south-station-concourse
+- **Montréal — Place des Arts Espace Culturel** (Montreal Place des Arts Cultural Hall) — Montréal, Canada (45.50821, -73.56651)
+  - Specs: upright · Yamaha U1 · Hours: 09:00–22:00 (America/Toronto)
+  - Exact location: Indoor Espace Culturel Georges-Émile-Lapalme promenade (connected to Place-des-Arts Metro)
+  - Notes: Free indoor access year-round.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=montreal-place-des-arts-esplanade
+- **San Francisco — SFO Terminal 3 Courtyard** (San Francisco International Airport T3) — San Francisco, United States (37.61881, -122.38583)
+  - Specs: grand · Yamaha C3X · Hours: Open 24h (Post-Security) (America/Los_Angeles) · Inside ticket gate
+  - Exact location: Terminal 3 Boarding Area F hub near lounge connector (post-security)
+  - Notes: Located inside TSA security (valid boarding pass required).
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=san-francisco-airport-terminal-3
+- **부산역 2F 맞이방 열린 피아노** (Busan KTX Station 2F Concourse) — Busan, South Korea (35.11523, 129.04224)
+  - Specs: upright · Samick JS-121 · Hours: 08:00–21:00 (Asia/Seoul)
+  - Exact location: 2F Main waiting hall ocean-side glass window overlooking Busan Port
+  - Notes: Free for travelers outside KTX platforms.
+  - Direct link: https://noworneverev.github.io/public-piano-map/?p=busan-ktx-station-concourse

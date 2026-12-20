@@ -9,6 +9,7 @@ import {
 } from '../lib/search';
 import {
   CloseIcon,
+  GitHubIcon,
   GrandPianoIcon,
   PianoKeysMark,
   PinPointIcon,
@@ -490,6 +491,15 @@ export function SearchBar({
                   </button>
                 ))}
               </div>
+              <a
+                href="https://github.com/noworneverev/public-piano-map"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2.5 flex items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-1.5 text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              >
+                <GitHubIcon size={13.5} />
+                <span>GitHub</span>
+              </a>
             </div>
           </div>
         )}

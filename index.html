@@ -3,17 +3,137 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Public Piano Map</title>
+    <title>Public Piano Map — Global Street &amp; Public Piano Atlas (9,377+ Locations)</title>
     <meta
       name="description"
-      content="Explore and update public and street pianos worldwide — exact locations, opening hours, photos, and instrument conditions."
+      content="Find 9,377+ public and street pianos across 131 countries including Japan, Taiwan, Europe, and North America — live opening hours, exact floor and station exit directions, real photos, and open updates."
     />
+    <meta
+      name="keywords"
+      content="public piano map, street piano map, ストリートピアノ マップ, 駅ピアノ, 空港ピアノ, 公共鋼琴地圖, 台灣公共鋼琴, station piano, airport piano, free pianos to play"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#FCFBFA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17181A" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://noworneverev.github.io/public-piano-map/" />
+
+    <!-- Favicons & App Manifest -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Public Piano Map" />
+    <meta property="og:site_name" content="Public Piano Map" />
+    <meta property="og:url" content="https://noworneverev.github.io/public-piano-map/" />
+    <meta property="og:title" content="Public Piano Map — Global Street &amp; Public Piano Atlas" />
     <meta
       property="og:description"
-      content="Explore and update public and street pianos across Japan, Taiwan, Europe, North America, and worldwide."
+      content="Explore 9,377+ public and street pianos across 131 countries — Japan (712+), Europe (3,200+), North America (3,880+), Taiwan, and Asia-Pacific."
     />
+    <meta
+      property="og:image"
+      content="https://noworneverev.github.io/public-piano-map/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Public Piano Map — Global atlas of 9,377 public pianos across 131 countries" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Public Piano Map — Global Street &amp; Public Piano Atlas" />
+    <meta
+      name="twitter:description"
+      content="Explore 9,377+ public and street pianos across 131 countries — live hours, exact locations, real photos, and open community edits."
+    />
+    <meta
+      name="twitter:image"
+      content="https://noworneverev.github.io/public-piano-map/og-image.png"
+    />
+
+    <!-- Structured Data (SEO + GEO Schema.org Graph: WebApplication + Dataset + FAQPage) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Public Piano Map",
+            "alternateName": ["公共鋼琴地圖", "ストリートピアノマップ", "Street Piano Atlas"],
+            "url": "https://noworneverev.github.io/public-piano-map/",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Web",
+            "isAccessibleForFree": true,
+            "inLanguage": ["zh-Hant", "en", "ja"],
+            "description": "Open, map-first global atlas of 9,377+ street, station, and airport public pianos across 131 countries with multilingual search, timezone-aware opening hours, photo uploads, and open editing.",
+            "sameAs": [
+              "https://github.com/noworneverev/public-piano-map",
+              "https://map.public-piano-map.workers.dev"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "Dataset",
+            "name": "Public Piano Map Global Open Dataset",
+            "description": "Spatially deduplicated worldwide directory of 9,377+ public and street pianos across 131 countries (including 712+ in Japan, 3,200+ in Europe, 3,880+ in North America, and 25+ in Taiwan), compatible with OpenStreetMap amenity=piano.",
+            "url": "https://noworneverev.github.io/public-piano-map/",
+            "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "isAccessibleForFree": true,
+            "spatialCoverage": "Global (131 countries)",
+            "distribution": [
+              {
+                "@type": "DataDownload",
+                "encodingFormat": "application/geo+json",
+                "contentUrl": "https://map.public-piano-map.workers.dev/api/pianos.geojson"
+              },
+              {
+                "@type": "DataDownload",
+                "encodingFormat": "application/json",
+                "contentUrl": "https://noworneverev.github.io/public-piano-map/data/pianos-base.json"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How can I find public or street pianos near me worldwide?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Public Piano Map maps 9,377+ street, train station, and airport pianos across 131 countries. Search in English, Japanese (Kanji, Kana, or Romaji), or Chinese, filter by currently open pianos in local time, or tap Locate to sort by distance."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Do I need an account to update piano hours, condition, or upload photos?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No account is required. Anyone can confirm playability, upload on-site photos, edit details, add new pianos, or restore prior revisions directly on the map."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "日本や台湾の駅ピアノ・空港ピアノも検索できますか？",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "はい。日本国内712台以上（羽田・成田・関空・セントレア・新千歳・那覇など35空港や都庁・新宿・渋谷・大阪・京都など158駅を含む）および台湾の台北車站・桃園空港・台中車站・台南車站・衛武營・美麗島站などを日本語・ローマ字・中国語・英語で横断検索できます。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,6 +143,22 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;">
+        <h1>Public Piano Map — Global Street &amp; Public Piano Atlas</h1>
+        <p>
+          Explore 9,377+ public and street pianos across 131 countries including Japan (712+ stations and airports),
+          United Kingdom (737+), Germany (475+), France (434+), United States (2,991+), Canada (894+), Australia (376+),
+          and Taiwan (25+ including Taipei Main Station, Taoyuan Airport T2, Taichung Station, Tainan Station, Weiwuying,
+          and Formosa Boulevard).
+        </p>
+        <p>
+          Open Data: <a href="https://map.public-piano-map.workers.dev/api/pianos.geojson">CC0 GeoJSON</a> ·
+          <a href="./llms.txt">llms.txt</a> ·
+          <a href="https://github.com/noworneverev/public-piano-map">GitHub</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

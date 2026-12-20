@@ -1,0 +1,28 @@
+# Public Piano Map — Robots & AI Search Crawler Policy
+User-agent: *
+Allow: /
+
+# Explicitly welcome Generative Engine & AI Search crawlers (GEO)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://noworneverev.github.io/public-piano-map/sitemap.xml
+# Machine-readable atlas index for AI engines: https://noworneverev.github.io/public-piano-map/llms.txt

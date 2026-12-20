@@ -1,0 +1,22 @@
+{
+  "name": "Public Piano Map",
+  "short_name": "Piano Map",
+  "description": "Global open atlas of 9,377+ street and public pianos across 131 countries.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#EFEDE6",
+  "theme_color": "#FCFBFA",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

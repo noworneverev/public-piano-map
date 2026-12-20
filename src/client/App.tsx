@@ -3,6 +3,7 @@ import type { Locale, Piano, SearchFilters, ThemeMode } from '../shared/types';
 import {
   ChevronIcon,
   DownloadIcon,
+  GitHubIcon,
   MoonIcon,
   PlusIcon,
   SunIcon,
@@ -487,6 +488,18 @@ export function App() {
             className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:flex"
           >
             <DownloadIcon size={15} />
+          </a>
+
+          {/* GitHub Repository Link */}
+          <a
+            href="https://github.com/noworneverev/public-piano-map"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="GitHub"
+            aria-label="GitHub repository"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:flex"
+          >
+            <GitHubIcon size={15} />
           </a>
 
           {/* Primary Zero-Login "+ Add Piano" Button */}

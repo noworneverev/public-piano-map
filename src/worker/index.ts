@@ -1044,6 +1044,32 @@ app.get('/p/:slug', async (c) => {
     .filter(Boolean)
     .join(' · ');
 
+  const pageUrl = new URL(`/p/${encodeURIComponent(piano.slug)}`, c.req.url).toString();
+  const ogImage = piano.photoUrl
+    ? new URL(piano.photoUrl, c.req.url).toString()
+    : 'https://noworneverev.github.io/public-piano-map/og-image.png';
+
+  const placeLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Place',
+    name: piano.name,
+    alternateName: piano.nameEn ?? undefined,
+    description: desc,
+    url: pageUrl,
+    image: ogImage,
+    geo: {
+      '@type': 'GeoCoordinates',
+      latitude: piano.lat,
+      longitude: piano.lng,
+    },
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: piano.address || piano.microLocation || undefined,
+      addressLocality: piano.city,
+      addressCountry: piano.countryCode,
+    },
+  });
+
   let html = await assetRes.text();
   html = html
     .replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
@@ -1054,6 +1080,26 @@ app.get('/p/:slug', async (c) => {
     .replace(
       /<meta property="og:description" content=".*?" \/>/i,
       `<meta property="og:description" content="${escapeHtml(desc)}" />`
+    )
+    .replace(
+      /<meta property="og:url" content=".*?" \/>/i,
+      `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`
+    )
+    .replace(
+      /<meta property="og:image" content=".*?" \/>/i,
+      `<meta property="og:image" content="${escapeHtml(ogImage)}" />`
+    )
+    .replace(
+      /<meta name="twitter:title" content=".*?" \/>/i,
+      `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta name="twitter:description" content=".*?" \/>/i,
+      `<meta name="twitter:description" content="${escapeHtml(desc)}" />`
+    )
+    .replace(
+      '</head>',
+      `  <script type="application/ld+json">${placeLd}</script>\n  </head>`
     );
 
   return new Response(html, {

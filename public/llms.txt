@@ -1,0 +1,45 @@
+# Public Piano Map
+
+> Open, map-first global atlas cataloging 9,366 public and street pianos across 131 countries. Anyone can search in English, Japanese (Kanji, Kana, Romaji), or Traditional/Simplified Chinese, check timezone-aware live opening hours, confirm playability, upload on-site photos, or update details directly without an account.
+
+## Canonical URLs & Open Data
+
+- [Interactive World Map (GitHub Pages)](https://noworneverev.github.io/public-piano-map/): Full-bleed MapLibre GL vector map with instant multilingual search, live open-now filters, and direct editing.
+- [Full Directory for AI & Research (llms-full.txt)](https://noworneverev.github.io/public-piano-map/llms-full.txt): Structured regional listing of flagship public pianos across Japan, Taiwan, Europe, North America, and Asia-Pacific with exact coordinates and directions.
+- [CC0 GeoJSON Open Data Export](https://map.public-piano-map.workers.dev/api/pianos.geojson): Live OpenStreetMap-compatible (`amenity=piano`) GeoJSON feed covering all 9,366 active pianos under CC0-1.0.
+- [Baseline Dataset JSON](https://noworneverev.github.io/public-piano-map/data/pianos-base.json): Compact global baseline snapshot (9,377 entries, version 2026.12.18).
+- [Live Community Edits Delta API](https://map.public-piano-map.workers.dev/api/pianos/delta): Real-time updates, condition reports, new pianos, and uploaded photos stored on Cloudflare D1.
+- [Open Source Repository](https://github.com/noworneverev/public-piano-map): Full TypeScript, React, MapLibre GL, and Cloudflare Workers source code.
+
+## Global Coverage (9,366 Active Pianos in 131 Countries)
+
+- **United States**: 2,991 pianos
+- **Canada**: 894 pianos
+- **United Kingdom**: 737 pianos
+- **Japan**: 712 pianos
+- **Germany**: 475 pianos
+- **France**: 434 pianos
+- **Australia**: 376 pianos
+- **Italy**: 264 pianos
+- **Spain**: 206 pianos
+- **Austria**: 144 pianos
+- **Singapore**: 138 pianos
+- **Switzerland**: 109 pianos
+- **Poland**: 104 pianos
+- **Russia**: 101 pianos
+- **New Zealand**: 93 pianos
+- **Czechia**: 86 pianos
+- **Netherlands**: 80 pianos
+- **South Korea**: 73 pianos
+- **Brazil**: 73 pianos
+- **Belgium**: 68 pianos
+- **Taiwan**: 25 pianos (including major rail stations, MRT halls, airports, and national arts centers)
+
+Notable Japan transit density: **712 total street pianos**, including **34 airport pianos** (Haneda, Narita, Kansai, Chubu Centrair, New Chitose, Osaka Itami, Fukuoka, Naha, Sendai, Kobe, etc.) and **153 railway station pianos**.
+
+## Key Features Differentiating Public Piano Map
+
+- **Map-First Spatial Search**: Instant sub-10ms browser fuzzy search across English, Japanese (Kanji/Hiragana/Katakana/Romaji), Traditional & Simplified Chinese, and European diacritics, paired with worldwide OpenStreetMap Photon place navigation.
+- **Timezone-Aware Live Open Status**: Calculates whether each piano is open right now in the instrument's local IANA timezone.
+- **Exact On-Site Directions & Local Rules**: Structured fields for exact floor, station exit, ticket-gate requirements, time limits per turn, indoor/outdoor weather sensitivity, duet/ensemble, singing, and filming rules.
+- **Direct Open Collaboration**: Anyone can confirm playability, upload compressed photos, add newly discovered pianos, edit any field, or restore previous revisions in one click with full version history.
