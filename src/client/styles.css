@@ -84,11 +84,13 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .font-editorial {
@@ -153,8 +155,15 @@ body,
   color: var(--ink-secondary) !important;
 }
 .maplibregl-ctrl-bottom-right {
-  bottom: 4px;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   right: 4px;
+}
+
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: 4px;
+    right: 4px;
+  }
 }
 
 /* Custom Piano Map Pins
@@ -285,15 +294,58 @@ a:focus-visible {
   box-shadow: none !important;
 }
 
+.map-controls-anchor {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .map-controls-anchor {
+    bottom: 42px;
+  }
+}
+
+.safe-top-header {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.safe-bottom-pad {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .editor-input {
   width: 100%;
   border-radius: 6px;
   border: 1px solid var(--border-hairline);
   background-color: var(--bg-surface-elevated);
-  padding: 6px 10px;
-  font-size: 12.5px;
+  padding: 8px 10px;
+  font-size: 16px;
   color: var(--ink-primary);
   transition: border-color 140ms ease;
+}
+
+@media (min-width: 768px) {
+  .map-controls-anchor {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .map-controls-anchor {
+    bottom: 42px;
+  }
+}
+
+.safe-top-header {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+}
+
+.safe-bottom-pad {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.editor-input {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
 }
 
 .editor-input:focus {

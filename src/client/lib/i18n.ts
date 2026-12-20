@@ -19,6 +19,8 @@ export interface Translations {
   openDrawer: string;
   closeDrawer: string;
   languageLabel: string;
+  offlineBanner: string;
+  installApp: string;
 
   // Filters
   filterOpenNow: string;
@@ -176,6 +178,8 @@ const zhTW: Translations = {
   openDrawer: '展開清單',
   closeDrawer: '收合',
   languageLabel: '語言',
+  offlineBanner: '離線模式・可搜尋全部鋼琴',
+  installApp: '安裝 App 到桌面',
 
   filterOpenNow: '開放中',
   filterGrand: '平台琴',
@@ -363,6 +367,8 @@ const en: Translations = {
   openDrawer: 'List',
   closeDrawer: 'Close',
   languageLabel: 'Language',
+  offlineBanner: 'Offline · All pianos searchable',
+  installApp: 'Install app',
 
   filterOpenNow: 'Open now',
   filterGrand: 'Grand',
@@ -550,6 +556,8 @@ const ja: Translations = {
   openDrawer: '一覧',
   closeDrawer: '閉じる',
   languageLabel: '言語',
+  offlineBanner: 'オフライン・全ピアノ検索可能',
+  installApp: 'アプリをインストール',
 
   filterOpenNow: '開放中',
   filterGrand: 'グランド',

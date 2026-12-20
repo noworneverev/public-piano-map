@@ -29,6 +29,9 @@ interface SearchBarProps {
   onSelectPiano: (piano: Piano) => void;
   onSelectPlace: (place: PlaceSuggestion) => void;
   onResetToWorld: () => void;
+  mobileTopActions?: React.ReactNode;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 export function SearchBar({
@@ -42,6 +45,9 @@ export function SearchBar({
   onSelectPiano,
   onSelectPlace,
   onResetToWorld,
+  mobileTopActions,
+  canInstallPwa,
+  onInstallPwa,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -167,60 +173,64 @@ export function SearchBar({
   };
 
   return (
-    <div ref={containerRef} className="pointer-events-auto flex min-w-0 flex-1 flex-col gap-2 md:w-[404px] md:flex-none">
-      {/* Unified Brand + Search Command Bar */}
-      <div className="relative">
-        <div className="flex h-10 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 shadow-[var(--shadow-control)] transition focus-within:border-[var(--accent)] md:h-11">
-          <button
-            type="button"
-            onClick={onResetToWorld}
-            title={t.brand}
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-[var(--ink-primary)] transition hover:bg-[var(--bg-subtle)]"
-          >
-            <PianoKeysMark size={19} className="text-[var(--accent)]" />
-            <span className="font-editorial hidden text-[15px] font-semibold tracking-[-0.015em] sm:inline">
-              {t.brand}
-            </span>
-          </button>
-
-          <span className="hidden h-5 w-px bg-[var(--border-hairline)] sm:block" />
-
-          <SearchIcon size={15} className="shrink-0 text-[var(--ink-tertiary)]" />
-
-          <input
-            ref={inputRef}
-            type="text"
-            value={filters.query}
-            onFocus={() => setFocused(true)}
-            onKeyDown={handleKeyDown}
-            onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
-            placeholder={t.searchPlaceholder}
-            aria-label={t.searchPlaceholder}
-            className="search-bare-input h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none"
-          />
-
-          {filters.query ? (
+    <div
+      ref={containerRef}
+      className="pointer-events-auto flex w-full min-w-0 flex-col gap-2 md:w-[348px] md:flex-none lg:w-[396px]"
+    >
+      {/* Row 1: Unified Brand + Search Input (+ Mobile top actions right beside search so filter row below stays 100% full-width!) */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <div className="flex h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 shadow-[var(--shadow-control)] transition focus-within:border-[var(--accent)]">
             <button
               type="button"
-              onClick={() => {
-                onChangeFilters({ ...filters, query: '' });
-                inputRef.current?.focus();
-              }}
-              aria-label={t.clearSearch}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-tertiary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              onClick={onResetToWorld}
+              title={t.brand}
+              className="flex shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-[var(--ink-primary)] transition hover:bg-[var(--bg-subtle)]"
             >
-              <CloseIcon size={14} />
+              <PianoKeysMark size={19} className="text-[var(--accent)]" />
+              <span className="font-editorial hidden text-[15px] font-semibold tracking-[-0.015em] sm:inline">
+                {t.brand}
+              </span>
             </button>
-          ) : (
-            <kbd className="font-mono-tabular hidden shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-tertiary)] sm:inline-block">
-              /
-            </kbd>
-          )}
-        </div>
 
-        {/* Instant Multi-Track Dropdown: Matching Pianos + Worldwide Places */}
-        {showDropdown && (
-          <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[65vh] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] py-1.5 shadow-[var(--shadow-panel)]">
+            <span className="hidden h-5 w-px bg-[var(--border-hairline)] sm:block" />
+
+            <SearchIcon size={15} className="shrink-0 text-[var(--ink-tertiary)]" />
+
+            <input
+              ref={inputRef}
+              type="text"
+              value={filters.query}
+              onFocus={() => setFocused(true)}
+              onKeyDown={handleKeyDown}
+              onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              className="search-bare-input h-full min-w-0 flex-1 bg-transparent text-[16px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)] focus:outline-none md:text-[13.5px]"
+            />
+
+            {filters.query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeFilters({ ...filters, query: '' });
+                  inputRef.current?.focus();
+                }}
+                aria-label={t.clearSearch}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--ink-tertiary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] md:h-7 md:w-7"
+              >
+                <CloseIcon size={14} />
+              </button>
+            ) : (
+              <kbd className="font-mono-tabular hidden shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-tertiary)] sm:inline-block">
+                /
+              </kbd>
+            )}
+          </div>
+
+          {/* Instant Multi-Track Dropdown: Matching Pianos + Worldwide Places */}
+          {showDropdown && (
+            <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[60dvh] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] py-1.5 shadow-[var(--shadow-panel)]">
             {topPianos.length > 0 && (
               <div>
                 <div className="px-3 py-1 text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
@@ -322,10 +332,13 @@ export function SearchBar({
               </div>
             )}
           </div>
-        )}
+          )}
+        </div>
+
+        {mobileTopActions && <div className="flex shrink-0 items-center gap-1.5 md:hidden">{mobileTopActions}</div>}
       </div>
 
-      {/* Tactile Quick-Filter Capsule Ribbon (overflow isolated cleanly from Filters button) */}
+      {/* Tactile Quick-Filter Capsule Ribbon (100% full-width on mobile!) */}
       <div className="relative flex min-w-0 items-center gap-1.5">
         <div className="no-scrollbar filter-ribbon-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5">
           <FilterChip
@@ -501,6 +514,18 @@ export function SearchBar({
                 <span>GitHub</span>
               </a>
             </div>
+
+            {canInstallPwa && onInstallPwa && (
+              <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2.5">
+                <button
+                  type="button"
+                  onClick={onInstallPwa}
+                  className="w-full rounded-md bg-[var(--ink-primary)] py-2 text-[12px] font-medium text-[var(--bg-surface)] transition hover:opacity-90"
+                >
+                  {t.installApp}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

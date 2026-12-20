@@ -15,6 +15,7 @@ import { PianoMap, type MapCameraCommand } from './components/PianoMap';
 import { SearchBar } from './components/SearchBar';
 import { apiUrl, fetchAllPianos } from './lib/api';
 import { DICTIONARIES, detectInitialLocale } from './lib/i18n';
+import { usePwaStatus } from './lib/pwa';
 import {
   filterAndRankPianos,
   type MapBoundsBox,
@@ -78,6 +79,7 @@ export function App() {
   const [locale, setLocale] = useState<Locale>(detectInitialLocale);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const t = DICTIONARIES[locale];
+  const { isOnline, canInstall, promptInstall } = usePwaStatus();
 
   const [pianos, setPianos] = useState<Piano[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,6 +100,8 @@ export function App() {
   const [drawerMode, setDrawerMode] = useState<'browse' | 'edit' | 'create'>('browse');
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileDetent, setMobileDetent] = useState<'peek' | 'half' | 'full'>('peek');
+  const [sheetDragHeight, setSheetDragHeight] = useState<number | null>(null);
+  const sheetDragRef = useRef<{ startY: number; startH: number; moved: boolean } | null>(null);
 
   const initialCameraRef = useRef(getInitialCamera(locale));
   const [bounds, setBounds] = useState<MapBoundsBox | null>(null);
@@ -402,6 +406,72 @@ export function App() {
     );
   };
 
+  const handleSheetPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const vh = window.innerHeight;
+    const currentH =
+      mobileDetent === 'peek' ? 60 : mobileDetent === 'half' ? vh * 0.52 : vh * 0.86;
+    sheetDragRef.current = { startY: e.clientY, startH: currentH, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleSheetPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    if (!drag) return;
+    const delta = drag.startY - e.clientY;
+    if (Math.abs(delta) > 5) drag.moved = true;
+    if (!drag.moved) return;
+    const vh = window.innerHeight;
+    const nextH = Math.max(58, Math.min(vh * 0.9, drag.startH + delta));
+    setSheetDragHeight(nextH);
+  };
+
+  const handleSheetPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    sheetDragRef.current = null;
+    if (!drag) return;
+    if (!drag.moved) {
+      setSheetDragHeight(null);
+      setMobileDetent((d) => (d === 'peek' ? 'half' : d === 'half' ? 'full' : 'peek'));
+      return;
+    }
+    const vh = window.innerHeight;
+    const finalH = Math.max(58, Math.min(vh * 0.9, drag.startH + (drag.startY - e.clientY)));
+    setSheetDragHeight(null);
+    if (finalH < vh * 0.28) {
+      setMobileDetent('peek');
+    } else if (finalH < vh * 0.68) {
+      setMobileDetent('half');
+    } else {
+      setMobileDetent('full');
+    }
+  };
+
+  const mobileTopActions = (
+    <>
+      <button
+        type="button"
+        onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        title={t.toggleTheme}
+        aria-label={t.toggleTheme}
+        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
+      >
+        {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
+      </button>
+      <button
+        type="button"
+        onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
+        className={`flex h-11 items-center gap-1 rounded-lg px-3 text-[13px] font-medium shadow-[var(--shadow-control)] transition ${
+          drawerMode === 'create'
+            ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+            : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
+        }`}
+      >
+        <PlusIcon size={15} />
+        <span>{t.addPianoShort}</span>
+      </button>
+    </>
+  );
+
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* FULL-BLEED MAP CANVAS (Primary Hero) */}
@@ -425,7 +495,7 @@ export function App() {
       />
 
       {/* TOP FLOATING COMMAND BAR & UTILITY CHROME */}
-      <header className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex items-start justify-between gap-2 sm:top-3.5 sm:right-4 sm:left-4">
+      <header className="safe-top-header pointer-events-none absolute right-3 left-3 z-30 flex items-start justify-between gap-2 sm:right-4 sm:left-4">
         <SearchBar
           t={t}
           locale={locale}
@@ -440,12 +510,17 @@ export function App() {
           onSelectPiano={handleSelectPiano}
           onSelectPlace={handleSelectPlace}
           onResetToWorld={handleResetToWorld}
+          mobileTopActions={mobileTopActions}
+          canInstallPwa={canInstall}
+          onInstallPwa={() => {
+            promptInstall();
+          }}
         />
 
-        {/* Top-Right Minimal Instrument Controls */}
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+        {/* Desktop / Tablet Top-Right Minimal Instrument Controls */}
+        <div className="pointer-events-auto hidden shrink-0 items-center gap-1.5 md:flex">
           {/* Locale Switcher */}
-          <div className="hidden h-9 items-center overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11.5px] font-medium shadow-[var(--shadow-control)] sm:flex">
+          <div className="flex h-9 items-center overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11.5px] font-medium shadow-[var(--shadow-control)]">
             {(
               [
                 { code: 'zh-TW', label: '繁' },
@@ -474,7 +549,7 @@ export function App() {
             onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             title={t.toggleTheme}
             aria-label={t.toggleTheme}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:h-9 md:w-9"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
           >
             {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
           </button>
@@ -485,7 +560,7 @@ export function App() {
             download="public-piano-map.geojson"
             title={t.exportGeoJson}
             aria-label={t.exportGeoJson}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] lg:flex"
           >
             <DownloadIcon size={15} />
           </a>
@@ -497,33 +572,45 @@ export function App() {
             rel="noopener noreferrer"
             title="GitHub"
             aria-label="GitHub repository"
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:flex"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
           >
             <GitHubIcon size={15} />
           </a>
 
-          {/* Primary Zero-Login "+ Add Piano" Button */}
+          {/* Primary "+ Add Piano" Button */}
           <button
             type="button"
             onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
-            className={`flex h-10 items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-medium shadow-[var(--shadow-control)] transition sm:px-3 md:h-9 ${
+            className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium shadow-[var(--shadow-control)] transition ${
               drawerMode === 'create'
                 ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                 : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
             }`}
           >
             <PlusIcon size={15} />
-            <span className="hidden sm:inline">{t.addPiano}</span>
-            <span className="sm:hidden">{t.addPianoShort}</span>
+            <span>{t.addPiano}</span>
           </button>
         </div>
       </header>
 
+      {/* OFFLINE STATUS INDICATOR (Subway / MRT friendly) */}
+      {!isOnline && (
+        <div
+          className={`pointer-events-none absolute top-[104px] right-3 left-3 z-20 flex justify-center md:top-16 ${
+            desktopOpen ? 'md:left-[380px] lg:left-[428px]' : 'md:left-4'
+          }`}
+        >
+          <div className="rounded-full border border-[var(--border-strong)] bg-[var(--ink-primary)] px-3.5 py-1 text-[11.5px] font-medium text-[var(--bg-surface)] shadow-[var(--shadow-control)]">
+            {t.offlineBanner}
+          </div>
+        </div>
+      )}
+
       {/* ADD MODE CROSSHAIR BANNER (Centered cleanly in the visible map canvas) */}
       {drawerMode === 'create' && (
         <div
-          className={`pointer-events-none absolute top-[102px] right-3 left-3 z-20 flex justify-center md:top-16 ${
-            desktopOpen ? 'md:left-[444px] md:right-4' : 'md:left-4 md:right-4'
+          className={`pointer-events-none absolute top-[104px] right-3 left-3 z-20 flex justify-center md:top-16 ${
+            desktopOpen ? 'md:left-[380px] lg:left-[428px] md:right-4' : 'md:left-4 md:right-4'
           }`}
         >
           <div className="rounded-full border border-[var(--accent)] bg-[var(--bg-surface-elevated)] px-4 py-1.5 text-center text-[12px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-panel)]">
@@ -533,10 +620,10 @@ export function App() {
       )}
 
       {/* SEARCH THIS AREA FLOATING PILL (Centered cleanly in the visible map canvas) */}
-      {showAreaBtn && drawerMode === 'browse' && !filters.withinBounds && (
+      {showAreaBtn && isOnline && drawerMode === 'browse' && !filters.withinBounds && (
         <div
-          className={`pointer-events-none absolute top-[96px] right-3 left-3 z-20 flex justify-center md:top-16 ${
-            desktopOpen ? 'md:left-[444px] md:right-4' : 'md:left-4 md:right-4'
+          className={`pointer-events-none absolute top-[104px] right-3 left-3 z-20 flex justify-center md:top-16 ${
+            desktopOpen ? 'md:left-[380px] lg:left-[428px] md:right-4' : 'md:left-4 md:right-4'
           }`}
         >
           <button
@@ -552,9 +639,9 @@ export function App() {
         </div>
       )}
 
-      {/* DESKTOP FLOATING INSPECTOR SHEET (Collapsible for 100% map freedom) */}
+      {/* DESKTOP & TABLET FLOATING INSPECTOR SHEET (Responsive width: 348px tablet / 396px desktop) */}
       <aside
-        className={`pointer-events-none absolute top-[104px] bottom-4 left-4 z-20 hidden w-[404px] transition-transform duration-200 ease-out md:flex ${
+        className={`pointer-events-none absolute top-[104px] bottom-4 left-4 z-20 hidden transition-transform duration-200 ease-out md:flex md:w-[348px] lg:w-[396px] ${
           desktopOpen ? 'translate-x-0' : '-translate-x-[calc(100%+20px)]'
         }`}
       >
@@ -581,7 +668,7 @@ export function App() {
       {mapZoom < 8.5 && drawerMode === 'browse' && (
         <div
           className={`pointer-events-none absolute right-16 bottom-4 z-10 hidden justify-center md:flex ${
-            desktopOpen ? 'left-[444px]' : 'left-4'
+            desktopOpen ? 'md:left-[380px] lg:left-[428px]' : 'left-4'
           }`}
         >
           <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 p-1 shadow-[var(--shadow-control)] backdrop-blur-sm">
@@ -606,41 +693,57 @@ export function App() {
         </div>
       )}
 
-      {/* MOBILE 3-DETENT BOTTOM SHEET */}
+      {/* MOBILE NATIVE-FEELING SWIPE-DRAG 3-DETENT BOTTOM SHEET */}
       <section
-        className={`absolute right-0 bottom-0 left-0 z-30 flex flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)] transition-[height] duration-250 ease-out md:hidden ${
-          mobileDetent === 'peek'
-            ? 'h-[58px]'
-            : mobileDetent === 'half'
-              ? 'h-[52dvh]'
-              : 'h-[85dvh]'
+        style={
+          sheetDragHeight !== null
+            ? { height: `${sheetDragHeight}px` }
+            : mobileDetent === 'peek'
+              ? { height: 'calc(60px + env(safe-area-inset-bottom, 0px))' }
+              : undefined
+        }
+        className={`safe-bottom-pad absolute right-0 bottom-0 left-0 z-30 flex flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:hidden ${
+          sheetDragHeight === null ? 'transition-[height] duration-250 ease-out' : ''
+        } ${
+          sheetDragHeight === null && mobileDetent === 'half'
+            ? 'h-[52dvh]'
+            : sheetDragHeight === null && mobileDetent === 'full'
+              ? 'h-[86dvh]'
+              : ''
         }`}
       >
-        <button
-          type="button"
-          onClick={() =>
-            setMobileDetent((d) =>
-              d === 'peek' ? 'half' : d === 'half' ? 'full' : 'peek'
-            )
-          }
-          className="flex h-[58px] shrink-0 flex-col items-center justify-center border-b border-[var(--border-hairline)] px-4"
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
+          onPointerDown={handleSheetPointerDown}
+          onPointerMove={handleSheetPointerMove}
+          onPointerUp={handleSheetPointerUp}
+          onPointerCancel={handleSheetPointerUp}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setMobileDetent((d) => (d === 'peek' ? 'half' : d === 'half' ? 'full' : 'peek'));
+            }
+          }}
+          className="flex h-[60px] shrink-0 cursor-grab touch-none flex-col items-center justify-center border-b border-[var(--border-hairline)] px-4 select-none active:cursor-grabbing"
         >
-          <span className="mb-1.5 h-1 w-9 rounded-full bg-[var(--border-strong)]" />
-          <div className="flex w-full items-center justify-between text-[12px]">
+          <span className="mb-1.5 h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+          <div className="flex w-full items-center justify-between text-[12.5px]">
             <span className="font-mono-tabular truncate pr-2 font-medium text-[var(--ink-primary)]">
               {selectedPiano
                 ? selectedPiano.name
                 : filters.withinBounds
                   ? t.pianosInView(filteredResults.length)
-                  : `${filteredResults.length} · ${t.brand}`}
+                  : `${filteredResults.length.toLocaleString()} · ${t.brand}`}
             </span>
-            <span className="shrink-0 text-[11px] text-[var(--ink-tertiary)]">
+            <span className="shrink-0 text-[11.5px] text-[var(--ink-tertiary)]">
               {mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
             </span>
           </div>
-        </button>
+        </div>
 
-        {mobileDetent !== 'peek' && (
+        {(mobileDetent !== 'peek' || sheetDragHeight !== null) && (
           <div className="atlas-scroll flex-1 overflow-y-auto">{renderPanelContent()}</div>
         )}
       </section>

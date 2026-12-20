@@ -452,14 +452,14 @@ export function PianoMap({
         </div>
       )}
 
-      {/* Minimal Bottom-Right Instrument Map Controls */}
-      <div className="absolute right-3 bottom-[76px] z-20 flex flex-col gap-1.5 sm:right-4 md:bottom-11">
+      {/* Minimal Bottom-Right Instrument Map Controls (clear of mobile peek sheet & attribution) */}
+      <div className="map-controls-anchor absolute right-3 z-20 flex flex-col gap-1.5 sm:right-4">
         <button
           type="button"
           onClick={onLocateMe}
           title={locateLabel}
           aria-label={locateLabel}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
+          className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:h-10 md:w-10"
         >
           <LocateIcon size={17} />
         </button>
@@ -469,7 +469,7 @@ export function PianoMap({
             type="button"
             onClick={() => handleZoom(1.2)}
             aria-label="Zoom in"
-            className="flex h-9 w-10 items-center justify-center border-b border-[var(--border-hairline)] font-mono-tabular text-[16px] text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-10 w-11 items-center justify-center border-b border-[var(--border-hairline)] font-mono-tabular text-[17px] text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] md:h-9 md:w-10 md:text-[16px]"
           >
             +
           </button>
@@ -477,7 +477,7 @@ export function PianoMap({
             type="button"
             onClick={() => handleZoom(-1.2)}
             aria-label="Zoom out"
-            className="flex h-9 w-10 items-center justify-center font-mono-tabular text-[16px] text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-10 w-11 items-center justify-center font-mono-tabular text-[17px] text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] md:h-9 md:w-10 md:text-[16px]"
           >
             −
           </button>
