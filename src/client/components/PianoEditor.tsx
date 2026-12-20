@@ -11,6 +11,7 @@ import type {
 import {
   createPianoApi,
   getSavedNickname,
+  resolveMediaUrl,
   reverseGeocode,
   updatePianoApi,
   uploadPianoPhotoApi,
@@ -86,7 +87,7 @@ export function PianoEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(
-    initialPiano?.photoUrl ?? null
+    resolveMediaUrl(initialPiano?.photoUrl)
   );
 
   // Progressive disclosure — secondary details (collapsed by default!)

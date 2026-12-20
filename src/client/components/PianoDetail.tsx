@@ -5,6 +5,7 @@ import {
   fetchPianoPhotos,
   fetchPianoRevisions,
   getSavedNickname,
+  resolveMediaUrl,
   revertPianoApi,
   uploadPianoPhotoApi,
   verifyPianoApi,
@@ -104,9 +105,12 @@ export function PianoDetail({
   const openState = computeOpenState(piano.hours, piano.timezone, piano.status);
   const days = getDaysSince(piano.lastVerifiedAt);
 
+  const resolvedCover = resolveMediaUrl(piano.photoUrl);
   const galleryUrls = [
-    ...photos.map((p) => p.url),
-    ...(piano.photoUrl && !photos.some((p) => p.url === piano.photoUrl) ? [piano.photoUrl] : []),
+    ...photos.map((p) => resolveMediaUrl(p.url) ?? p.url),
+    ...(resolvedCover && !photos.some((p) => (resolveMediaUrl(p.url) ?? p.url) === resolvedCover)
+      ? [resolvedCover]
+      : []),
   ];
   const heroPhoto = galleryUrls[0] ?? null;
 
@@ -186,7 +190,11 @@ export function PianoDetail({
   };
 
   const handleCopyLink = async () => {
-    const shareUrl = `${window.location.origin}/p/${piano.slug}`;
+    const base = import.meta.env.BASE_URL || '/';
+    const shareUrl =
+      base !== '/'
+        ? `${window.location.origin}${base}?p=${encodeURIComponent(piano.slug)}`
+        : `${window.location.origin}/p/${encodeURIComponent(piano.slug)}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);

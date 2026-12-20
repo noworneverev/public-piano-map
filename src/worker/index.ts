@@ -918,6 +918,7 @@ app.get('/api/photos/:photoId', async (c) => {
       'Content-Type': row.content_type,
       'Cache-Control': 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
+      'Access-Control-Allow-Origin': '*',
     },
   });
 });

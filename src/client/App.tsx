@@ -12,7 +12,7 @@ import { PianoEditor } from './components/PianoEditor';
 import { PianoList } from './components/PianoList';
 import { PianoMap, type MapCameraCommand } from './components/PianoMap';
 import { SearchBar } from './components/SearchBar';
-import { fetchAllPianos } from './lib/api';
+import { apiUrl, fetchAllPianos } from './lib/api';
 import { DICTIONARIES, detectInitialLocale } from './lib/i18n';
 import {
   filterAndRankPianos,
@@ -201,6 +201,12 @@ export function App() {
 
   const syncUrl = useCallback((piano: Piano | null) => {
     if (typeof window === 'undefined') return;
+    const base = import.meta.env.BASE_URL || '/';
+    if (base !== '/') {
+      const next = piano ? `${base}?p=${encodeURIComponent(piano.slug)}` : base;
+      window.history.replaceState(null, '', next);
+      return;
+    }
     if (piano) {
       window.history.replaceState(null, '', `/p/${piano.slug}`);
     } else if (window.location.pathname.startsWith('/p/')) {
@@ -474,7 +480,7 @@ export function App() {
 
           {/* Open Data GeoJSON Export */}
           <a
-            href="/api/pianos.geojson"
+            href={apiUrl('/api/pianos.geojson')}
             download="public-piano-map.geojson"
             title={t.exportGeoJson}
             aria-label={t.exportGeoJson}

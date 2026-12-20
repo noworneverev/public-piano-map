@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { computeFreshness, computeOpenState, formatDistance, getDaysSince } from '../../shared/hours';
 import type { Piano } from '../../shared/types';
+import { resolveMediaUrl } from '../lib/api';
 import type { Translations } from '../lib/i18n';
 import type { ScoredPiano } from '../lib/search';
 import { GrandPianoIcon, PlusIcon, UprightPianoIcon } from './Icons';
@@ -121,9 +122,9 @@ export function PianoList({
                 }`}
               >
                 {/* Uploaded Photo Thumbnail or Piano Type Emblem */}
-                {piano.photoUrl ? (
+                {resolveMediaUrl(piano.photoUrl) ? (
                   <img
-                    src={piano.photoUrl}
+                    src={resolveMediaUrl(piano.photoUrl)!}
                     alt=""
                     loading="lazy"
                     className="mt-0.5 h-9 w-9 shrink-0 rounded-md border border-[var(--border-hairline)] object-cover"

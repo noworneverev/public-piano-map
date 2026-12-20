@@ -11,6 +11,31 @@ import type {
 const TOKEN_STORAGE_KEY = 'ppm_anon_token';
 const NICKNAME_STORAGE_KEY = 'ppm_editor_nickname';
 
+export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(
+  /\/+$/,
+  ''
+);
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return `${API_BASE}${normalized}`;
+}
+
+export function resolveMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (/^(https?:|blob:|data:)/i.test(url)) return url;
+  if (url.startsWith('/api/')) return apiUrl(url);
+  return url;
+}
+
+function baseAssetUrl(relativePath: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  const cleanRel = relativePath.replace(/^\/+/, '');
+  return `${cleanBase}${cleanRel}`;
+}
+
 export function getAnonymousToken(): string {
   if (typeof window === 'undefined') return 'ssr-anon-token';
   let token = window.localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -38,8 +63,8 @@ export function saveNickname(name: string): void {
 
 export async function fetchAllPianos(): Promise<{ version: string; pianos: Piano[] }> {
   const [baseRes, deltaRes] = await Promise.all([
-    fetch('/data/pianos-base.json', { headers: { Accept: 'application/json' } }),
-    fetch('/api/pianos/delta', { headers: { Accept: 'application/json' } }),
+    fetch(baseAssetUrl('data/pianos-base.json'), { headers: { Accept: 'application/json' } }),
+    fetch(apiUrl('/api/pianos/delta'), { headers: { Accept: 'application/json' } }),
   ]);
 
   if (!baseRes.ok && !deltaRes.ok) {
@@ -73,7 +98,7 @@ export async function fetchAllPianos(): Promise<{ version: string; pianos: Piano
 }
 
 export async function fetchPianoRevisions(pianoId: string): Promise<PianoRevision[]> {
-  const res = await fetch(`/api/pianos/${encodeURIComponent(pianoId)}/revisions`);
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(pianoId)}/revisions`));
   if (!res.ok) {
     throw new Error('Failed to load revision history');
   }
@@ -84,7 +109,7 @@ export async function fetchPianoRevisions(pianoId: string): Promise<PianoRevisio
 export async function createPianoApi(
   payload: PianoEditableFields & { editorName?: string; summary?: string }
 ): Promise<Piano> {
-  const res = await fetch('/api/pianos', {
+  const res = await fetch(apiUrl('/api/pianos'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -107,7 +132,7 @@ export async function updatePianoApi(
     expectedVersion?: number;
   }
 ): Promise<Piano> {
-  const res = await fetch(`/api/pianos/${encodeURIComponent(id)}`, {
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(id)}`), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -133,7 +158,7 @@ export async function verifyPianoApi(
     summary?: string;
   }
 ): Promise<Piano> {
-  const res = await fetch(`/api/pianos/${encodeURIComponent(id)}/verify`, {
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(id)}/verify`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -153,7 +178,7 @@ export async function revertPianoApi(
   revisionId: string,
   editorName?: string
 ): Promise<Piano> {
-  const res = await fetch(`/api/pianos/${encodeURIComponent(id)}/revert`, {
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(id)}/revert`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -181,7 +206,7 @@ export interface ReverseGeocodeResult {
 }
 
 export async function reverseGeocode(lat: number, lng: number): Promise<ReverseGeocodeResult> {
-  const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+  const res = await fetch(apiUrl(`/api/geocode/reverse?lat=${lat}&lng=${lng}`));
   if (!res.ok) return { ok: false };
   return (await res.json()) as ReverseGeocodeResult;
 }
@@ -227,10 +252,13 @@ export async function compressImageFile(file: File): Promise<Blob> {
 }
 
 export async function fetchPianoPhotos(pianoId: string): Promise<PianoPhoto[]> {
-  const res = await fetch(`/api/pianos/${encodeURIComponent(pianoId)}/photos`);
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(pianoId)}/photos`));
   if (!res.ok) return [];
   const data = (await res.json()) as { photos?: PianoPhoto[] };
-  return data.photos ?? [];
+  return (data.photos ?? []).map((p) => ({
+    ...p,
+    url: resolveMediaUrl(p.url) ?? p.url,
+  }));
 }
 
 export async function uploadPianoPhotoApi(
@@ -247,7 +275,7 @@ export async function uploadPianoPhotoApi(
   if (nickname) fd.append('uploaderName', nickname);
   if (caption?.trim()) fd.append('caption', caption.trim());
 
-  const res = await fetch(`/api/pianos/${encodeURIComponent(pianoId)}/photos`, {
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(pianoId)}/photos`), {
     method: 'POST',
     body: fd,
   });
@@ -255,5 +283,8 @@ export async function uploadPianoPhotoApi(
   if (!res.ok || !data.photo || !data.piano) {
     throw new Error(data.error ?? 'Upload failed');
   }
-  return { photo: data.photo, piano: data.piano };
+  return {
+    photo: { ...data.photo, url: resolveMediaUrl(data.photo.url) ?? data.photo.url },
+    piano: data.piano,
+  };
 }
