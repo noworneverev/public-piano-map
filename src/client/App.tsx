@@ -431,7 +431,7 @@ export function App() {
     if (!drag) return;
     if (!drag.moved) {
       setSheetDragHeight(null);
-      setMobileDetent((d) => (d === 'peek' ? 'half' : d === 'half' ? 'full' : 'peek'));
+      setMobileDetent((d) => (d === 'peek' ? 'half' : 'peek'));
       return;
     }
     const vh = window.innerHeight;
@@ -667,7 +667,7 @@ export function App() {
       {/* QUICK REGIONAL ATLAS JUMPS (Centered cleanly in the visible map area to the right of drawer) */}
       {mapZoom < 8.5 && drawerMode === 'browse' && (
         <div
-          className={`pointer-events-none absolute right-16 bottom-4 z-10 hidden justify-center md:flex ${
+          className={`pointer-events-none absolute right-16 z-10 hidden justify-center md:bottom-11 md:flex lg:bottom-4 ${
             desktopOpen ? 'md:left-[380px] lg:left-[428px]' : 'left-4'
           }`}
         >
