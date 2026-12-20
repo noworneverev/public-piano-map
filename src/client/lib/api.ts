@@ -1,5 +1,12 @@
 import { fromCompactBasePiano, type CompactBasePiano } from '../../shared/compact';
-import type { Piano, PianoEditableFields, PianoRevision, PianoStatus, IssueTag } from '../../shared/types';
+import type {
+  IssueTag,
+  Piano,
+  PianoEditableFields,
+  PianoPhoto,
+  PianoRevision,
+  PianoStatus,
+} from '../../shared/types';
 
 const TOKEN_STORAGE_KEY = 'ppm_anon_token';
 const NICKNAME_STORAGE_KEY = 'ppm_editor_nickname';
@@ -177,4 +184,76 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
   const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
   if (!res.ok) return { ok: false };
   return (await res.json()) as ReverseGeocodeResult;
+}
+
+/**
+ * Compress any user photo (even 12MB phone photos) directly in the browser to
+ * crisp WebP/JPEG (~45-120 KB, max 1080px) before uploading to D1.
+ */
+export async function compressImageFile(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const maxEdge = 1080;
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable');
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  const tryEncode = (type: string, quality: number) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
+
+  // Prefer WebP; fall back to JPEG if unsupported
+  for (const [mime, q] of [
+    ['image/webp', 0.8],
+    ['image/webp', 0.62],
+    ['image/jpeg', 0.78],
+    ['image/jpeg', 0.6],
+  ] as const) {
+    const blob = await tryEncode(mime, q);
+    if (blob && blob.size > 0 && blob.size <= 320 * 1024) {
+      return blob;
+    }
+  }
+
+  const fallback = await tryEncode('image/jpeg', 0.5);
+  if (!fallback) throw new Error('Could not compress image');
+  return fallback;
+}
+
+export async function fetchPianoPhotos(pianoId: string): Promise<PianoPhoto[]> {
+  const res = await fetch(`/api/pianos/${encodeURIComponent(pianoId)}/photos`);
+  if (!res.ok) return [];
+  const data = (await res.json()) as { photos?: PianoPhoto[] };
+  return data.photos ?? [];
+}
+
+export async function uploadPianoPhotoApi(
+  pianoId: string,
+  file: File,
+  caption?: string
+): Promise<{ photo: PianoPhoto; piano: Piano }> {
+  const compressed = await compressImageFile(file);
+  const ext = compressed.type === 'image/webp' ? 'webp' : 'jpg';
+  const fd = new FormData();
+  fd.append('file', new File([compressed], `piano.${ext}`, { type: compressed.type }));
+  fd.append('clientToken', getAnonymousToken());
+  const nickname = getSavedNickname();
+  if (nickname) fd.append('uploaderName', nickname);
+  if (caption?.trim()) fd.append('caption', caption.trim());
+
+  const res = await fetch(`/api/pianos/${encodeURIComponent(pianoId)}/photos`, {
+    method: 'POST',
+    body: fd,
+  });
+  const data = (await res.json()) as { photo?: PianoPhoto; piano?: Piano; error?: string };
+  if (!res.ok || !data.photo || !data.piano) {
+    throw new Error(data.error ?? 'Upload failed');
+  }
+  return { photo: data.photo, piano: data.piano };
 }

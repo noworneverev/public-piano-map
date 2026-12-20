@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { computeOpenState } from '../../shared/hours';
-import type { Piano, PianoType, SearchFilters } from '../../shared/types';
+import type { Locale, Piano, PianoType, SearchFilters } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import {
   searchWorldwidePlaces,
@@ -19,6 +19,8 @@ import {
 
 interface SearchBarProps {
   t: Translations;
+  locale: Locale;
+  onChangeLocale: (next: Locale) => void;
   filters: SearchFilters;
   onChangeFilters: (next: SearchFilters) => void;
   onResetFilters: () => void;
@@ -30,6 +32,8 @@ interface SearchBarProps {
 
 export function SearchBar({
   t,
+  locale,
+  onChangeLocale,
   filters,
   onChangeFilters,
   onResetFilters,
@@ -120,11 +124,11 @@ export function SearchBar({
   };
 
   const extraFilterCount = [
+    filters.verifiedRecentOnly,
     filters.goodConditionOnly,
     filters.allowsEnsemble,
     filters.allowsFilming,
     filters.includeRemoved,
-    filters.withinBounds,
     filters.pianoTypes.includes('digital'),
   ].filter(Boolean).length;
 
@@ -360,18 +364,6 @@ export function SearchBar({
           >
             {t.filterIndoor}
           </FilterChip>
-
-          <FilterChip
-            active={filters.verifiedRecentOnly}
-            onClick={() =>
-              onChangeFilters({
-                ...filters,
-                verifiedRecentOnly: !filters.verifiedRecentOnly,
-              })
-            }
-          >
-            {t.filterVerified}
-          </FilterChip>
         </div>
 
         {/* More Filters Trigger */}
@@ -412,6 +404,11 @@ export function SearchBar({
             </div>
 
             <div className="space-y-2 text-[13px]">
+              <ToggleRow
+                label={t.filterVerified}
+                checked={filters.verifiedRecentOnly}
+                onChange={(v) => onChangeFilters({ ...filters, verifiedRecentOnly: v })}
+              />
               <ToggleRow
                 label={t.filterGoodCondition}
                 checked={filters.goodConditionOnly}
@@ -464,6 +461,35 @@ export function SearchBar({
                 <option value="condition">{t.sortCondition}</option>
                 <option value="verified">{t.sortVerified}</option>
               </select>
+            </div>
+
+            {/* Mobile Language Switcher */}
+            <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 sm:hidden">
+              <div className="mb-1.5 text-[11px] font-medium text-[var(--ink-tertiary)]">
+                {t.languageLabel}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { code: 'zh-TW', label: '繁體中文' },
+                    { code: 'en', label: 'English' },
+                    { code: 'ja', label: '日本語' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => onChangeLocale(item.code)}
+                    className={`rounded py-1 text-[11.5px] font-medium transition ${
+                      locale === item.code
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}

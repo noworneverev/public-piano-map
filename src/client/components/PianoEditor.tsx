@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   AccessType,
   IssueTag,
@@ -12,11 +12,11 @@ import {
   createPianoApi,
   getSavedNickname,
   reverseGeocode,
-  saveNickname,
   updatePianoApi,
+  uploadPianoPhotoApi,
 } from '../lib/api';
 import type { Translations } from '../lib/i18n';
-import { ArrowLeftIcon } from './Icons';
+import { ArrowLeftIcon, CameraIcon, ChevronIcon } from './Icons';
 
 interface PianoEditorProps {
   t: Translations;
@@ -36,19 +36,27 @@ const ALL_ISSUES: IssueTag[] = [
   'weather_wear',
 ];
 
-function extractDefaultHours(hours?: PianoHours): {
-  is24h: boolean;
-  open: string;
-  close: string;
-  summary: string;
-} {
-  if (!hours) return { is24h: false, open: '09:00', close: '21:00', summary: '09:00–21:00' };
-  const firstDay = hours.days?.mon?.[0] ?? hours.days?.tue?.[0] ?? hours.days?.sat?.[0];
+function parseSimpleHoursInput(raw: string, is24h: boolean, existingNote?: string): PianoHours {
+  if (is24h) {
+    return { is24h: true, summary: raw.trim() || '00:00–24:00' };
+  }
+  const text = raw.trim();
+  if (!text) return {};
+  // Automatically parse "09:00-21:00" or "9:00–21:30" into structured daily ranges
+  const match = text.match(/(\d{1,2}):(\d{2})\s*[-–~〜]\s*(\d{1,2}):(\d{2})/);
+  if (match) {
+    const open = `${match[1].padStart(2, '0')}:${match[2]}`;
+    const close = `${match[3].padStart(2, '0')}:${match[4]}`;
+    const r = [{ open, close }];
+    return {
+      days: { mon: r, tue: r, wed: r, thu: r, fri: r, sat: r, sun: r },
+      summary: text,
+      ...(existingNote ? { note: existingNote } : {}),
+    };
+  }
   return {
-    is24h: Boolean(hours.is24h),
-    open: firstDay?.open ?? '09:00',
-    close: firstDay?.close ?? '21:00',
-    summary: hours.summary ?? (firstDay ? `${firstDay.open}–${firstDay.close}` : ''),
+    summary: text,
+    ...(existingNote ? { note: existingNote } : {}),
   };
 }
 
@@ -60,41 +68,41 @@ export function PianoEditor({
   onCancel,
   onSaved,
 }: PianoEditorProps) {
-  const defaultHours = extractDefaultHours(initialPiano?.hours);
-
+  // Core 5 effortless fields visible by default
   const [name, setName] = useState(initialPiano?.name ?? '');
-  const [nameEn, setNameEn] = useState(initialPiano?.nameEn ?? '');
-  const [aliasesText, setAliasesText] = useState((initialPiano?.aliases ?? []).join(', '));
-  const [city, setCity] = useState(initialPiano?.city ?? '');
-  const [country, setCountry] = useState(initialPiano?.country ?? '');
-  const [countryCode, setCountryCode] = useState(initialPiano?.countryCode ?? 'ZZ');
-  const [district, setDistrict] = useState(initialPiano?.district ?? '');
-  const [address, setAddress] = useState(initialPiano?.address ?? '');
   const [microLocation, setMicroLocation] = useState(initialPiano?.microLocation ?? '');
-  const [timezone, setTimezone] = useState(
-    initialPiano?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
-  );
   const [pianoType, setPianoType] = useState<PianoType>(initialPiano?.pianoType ?? 'upright');
+  const [status, setStatus] = useState<PianoStatus>(initialPiano?.status ?? 'active');
+  const [is24h, setIs24h] = useState(Boolean(initialPiano?.hours.is24h));
+  const [hoursText, setHoursText] = useState(initialPiano?.hours.summary ?? '');
+  const [conditionRating, setConditionRating] = useState<number | null>(
+    initialPiano?.conditionRating ?? null
+  );
+  const [notes, setNotes] = useState(
+    initialPiano?.conditionNotes || initialPiano?.rules.notes || ''
+  );
+
+  // Direct photo upload right inside editor
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(
+    initialPiano?.photoUrl ?? null
+  );
+
+  // Progressive disclosure — secondary details (collapsed by default!)
+  const [showMoreInstrument, setShowMoreInstrument] = useState(false);
+  const [showMoreLocation, setShowMoreLocation] = useState(false);
+
   const [brand, setBrand] = useState(initialPiano?.brand ?? '');
   const [model, setModel] = useState(initialPiano?.model ?? '');
-  const [finish, setFinish] = useState(initialPiano?.finish ?? '');
-  const [status, setStatus] = useState<PianoStatus>(initialPiano?.status ?? 'active');
-  const [conditionRating, setConditionRating] = useState<number | null>(
-    initialPiano?.conditionRating ?? 4
-  );
-  const [conditionNotes, setConditionNotes] = useState(initialPiano?.conditionNotes ?? '');
   const [issueTags, setIssueTags] = useState<IssueTag[]>(initialPiano?.issueTags ?? []);
   const [isIndoor, setIsIndoor] = useState(initialPiano?.isIndoor ?? true);
   const [accessType, setAccessType] = useState<AccessType>(initialPiano?.accessType ?? 'free');
-  const [is24h, setIs24h] = useState(defaultHours.is24h);
-  const [openTime, setOpenTime] = useState(defaultHours.open);
-  const [closeTime, setCloseTime] = useState(defaultHours.close);
-  const [hoursSummary, setHoursSummary] = useState(defaultHours.summary);
   const [timeLimit, setTimeLimit] = useState<string>(
     initialPiano?.rules.timeLimitMinutes ? String(initialPiano.rules.timeLimitMinutes) : ''
   );
   const [duetAllowed, setDuetAllowed] = useState<boolean | null>(
-    initialPiano?.rules.duetAllowed ?? true
+    initialPiano?.rules.duetAllowed ?? null
   );
   const [otherInstrumentsAllowed, setOtherInstrumentsAllowed] = useState<boolean | null>(
     initialPiano?.rules.otherInstrumentsAllowed ?? null
@@ -103,19 +111,37 @@ export function PianoEditor({
     initialPiano?.rules.singingAllowed ?? null
   );
   const [filmingAllowed, setFilmingAllowed] = useState<boolean | null>(
-    initialPiano?.rules.filmingAllowed ?? true
+    initialPiano?.rules.filmingAllowed ?? null
   );
   const [weatherDependent, setWeatherDependent] = useState(
     initialPiano?.rules.weatherDependent ?? false
   );
-  const [ruleNotes, setRuleNotes] = useState(initialPiano?.rules.notes ?? '');
   const [sourceUrl, setSourceUrl] = useState(initialPiano?.sourceUrl ?? '');
-  const [editorName, setEditorName] = useState(() => getSavedNickname());
-  const [summary, setSummary] = useState('');
+
+  // Location details (auto-filled by reverse geocoding on create!)
+  const [nameEn, setNameEn] = useState(initialPiano?.nameEn ?? '');
+  const [city, setCity] = useState(initialPiano?.city ?? '');
+  const [country, setCountry] = useState(initialPiano?.country ?? '');
+  const [countryCode, setCountryCode] = useState(initialPiano?.countryCode ?? 'ZZ');
+  const [district, setDistrict] = useState(initialPiano?.district ?? '');
+  const [address, setAddress] = useState(initialPiano?.address ?? '');
+  const [timezone, setTimezone] = useState(
+    initialPiano?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+  );
+  const [aliasesText, setAliasesText] = useState((initialPiano?.aliases ?? []).join(', '));
+  const [editNote, setEditNote] = useState('');
 
   const [geocoding, setGeocoding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
 
   // Auto reverse-geocode when moving crosshair in Create mode
   useEffect(() => {
@@ -146,39 +172,32 @@ export function PianoEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, coords.lat.toFixed(4), coords.lng.toFixed(4)]);
 
+  const handlePhotoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPendingPhoto(file);
+    const url = URL.createObjectURL(file);
+    setPhotoPreviewUrl(url);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (name.trim().length < 2) {
-      setError('Please enter the piano location name.');
+      setError('Please enter a location name.');
       return;
     }
-    if (!city.trim() || !country.trim()) {
-      setError('City and country are required.');
-      return;
-    }
+
+    const resolvedCity = city.trim() || 'Unknown';
+    const resolvedCountry = country.trim() || 'Unknown';
 
     const parsedAliases = aliasesText
       .split(/[,，、\n]/)
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const hoursObj: PianoHours = is24h
-      ? { is24h: true, summary: hoursSummary.trim() || '24h' }
-      : {
-          days: {
-            mon: [{ open: openTime, close: closeTime }],
-            tue: [{ open: openTime, close: closeTime }],
-            wed: [{ open: openTime, close: closeTime }],
-            thu: [{ open: openTime, close: closeTime }],
-            fri: [{ open: openTime, close: closeTime }],
-            sat: [{ open: openTime, close: closeTime }],
-            sun: [{ open: openTime, close: closeTime }],
-          },
-          summary: hoursSummary.trim() || `${openTime}–${closeTime}`,
-          ...(initialPiano?.hours.note ? { note: initialPiano.hours.note } : {}),
-        };
+    const hoursObj = parseSimpleHoursInput(hoursText, is24h, initialPiano?.hours.note);
 
     const payload: PianoEditableFields = {
       name: name.trim(),
@@ -187,8 +206,8 @@ export function PianoEditor({
       lat: Number(coords.lat.toFixed(6)),
       lng: Number(coords.lng.toFixed(6)),
       countryCode: (countryCode.trim() || 'ZZ').toUpperCase().slice(0, 2),
-      country: country.trim(),
-      city: city.trim(),
+      country: resolvedCountry,
+      city: resolvedCity,
       district: district.trim() || null,
       address: address.trim(),
       microLocation: microLocation.trim(),
@@ -196,10 +215,10 @@ export function PianoEditor({
       pianoType,
       brand: brand.trim() || null,
       model: model.trim() || null,
-      finish: finish.trim() || null,
+      finish: initialPiano?.finish ?? null,
       status,
       conditionRating: status === 'removed' ? null : conditionRating,
-      conditionNotes: conditionNotes.trim() || null,
+      conditionNotes: notes.trim() || null,
       issueTags,
       isIndoor,
       accessType,
@@ -210,7 +229,7 @@ export function PianoEditor({
         singingAllowed,
         filmingAllowed,
         weatherDependent,
-        notes: ruleNotes.trim() || null,
+        notes: initialPiano?.rules.notes ?? null,
       },
       hours: hoursObj,
       photoUrl: initialPiano?.photoUrl ?? null,
@@ -219,20 +238,26 @@ export function PianoEditor({
 
     setSubmitting(true);
     try {
-      saveNickname(editorName);
-      const saved =
+      const editorName = getSavedNickname() || undefined;
+      let saved =
         mode === 'create'
           ? await createPianoApi({
               ...payload,
-              editorName: editorName.trim() || undefined,
-              summary: summary.trim() || undefined,
+              editorName,
+              summary: editNote.trim() || undefined,
             })
           : await updatePianoApi(initialPiano!.id, {
               ...payload,
-              editorName: editorName.trim() || undefined,
-              summary: summary.trim() || undefined,
+              editorName,
+              summary: editNote.trim() || undefined,
               expectedVersion: initialPiano!.version,
             });
+
+      if (pendingPhoto) {
+        const uploaded = await uploadPianoPhotoApi(saved.id, pendingPhoto);
+        saved = uploaded.piano;
+      }
+
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -243,155 +268,110 @@ export function PianoEditor({
 
   return (
     <form onSubmit={handleSubmit} className="flex h-full flex-col">
-      {/* Editor Header */}
+      {/* Clean Minimal Header */}
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onCancel}
+            aria-label={t.cancel}
             className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           >
             <ArrowLeftIcon size={15} />
           </button>
-          <div>
-            <div className="text-[13.5px] font-semibold text-[var(--ink-primary)]">
-              {mode === 'create' ? t.addPiano : t.editModeTitle}
-            </div>
-            <div className="text-[11px] text-[var(--status-active)]">{t.noLoginBadge}</div>
-          </div>
+          <span className="text-[14px] font-semibold text-[var(--ink-primary)]">
+            {mode === 'create' ? t.addPiano : t.editModeTitle}
+          </span>
         </div>
-        <span className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
-          {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
+
+        <span className="font-mono-tabular text-[11px] text-[var(--ink-tertiary)]">
+          {geocoding ? t.locatingAddress : city ? `${city}${country ? `, ${country}` : ''}` : `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
         </span>
       </div>
 
-      {/* Scrollable Structured Fields */}
-      <div className="atlas-scroll flex-1 space-y-5 overflow-y-auto px-4 py-4 text-[12.5px]">
-        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
-          {mode === 'create'
-            ? geocoding
-              ? t.locatingAddress
-              : t.addModeBannerHint
-            : t.dragPinHint}
+      {/* Focused Essential Fields (Only 5 simple blocks!) */}
+      <div className="atlas-scroll flex-1 space-y-4 overflow-y-auto px-4 py-4 text-[12.5px]">
+        {mode === 'edit' && (
+          <div className="rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--ink-secondary)]">
+            {t.dragPinHint}
+          </div>
+        )}
+
+        {/* 1. Direct Photo Picker */}
+        <div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoPick}
+            className="hidden"
+          />
+          {photoPreviewUrl ? (
+            <div className="group relative overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+              <img
+                src={photoPreviewUrl}
+                alt={name || 'Piano preview'}
+                className="h-36 w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute right-2 bottom-2 flex items-center gap-1.5 rounded-md bg-[var(--ink-primary)]/85 px-2.5 py-1 text-[11.5px] font-medium text-white backdrop-blur-sm transition hover:bg-[var(--ink-primary)]"
+              >
+                <CameraIcon size={13} />
+                <span>{t.addPhoto}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)]/55 px-4 py-4 text-[12.5px] text-[var(--ink-secondary)] transition hover:border-[var(--accent)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            >
+              <CameraIcon size={16} className="text-[var(--accent)]" />
+              <span className="font-medium">{t.addPhoto}</span>
+              <span className="text-[11px] text-[var(--ink-tertiary)]">· {t.fieldPhotoHint}</span>
+            </button>
+          )}
         </div>
 
-        {/* Section 1: Location */}
-        <div className="space-y-2.5">
+        {/* 2. Name & Exact Spot */}
+        <div className="space-y-3">
           <Field label={t.fieldName}>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder={t.fieldNamePlaceholder}
               className="editor-input"
             />
           </Field>
 
-          <Field label={t.fieldNameEn}>
-            <input
-              type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
-
-          <div className="grid grid-cols-5 gap-2">
-            <div className="col-span-2">
-              <Field label={t.fieldCity}>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="editor-input"
-                />
-              </Field>
-            </div>
-            <div className="col-span-2">
-              <Field label={t.fieldCountry}>
-                <input
-                  type="text"
-                  required
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className="editor-input"
-                />
-              </Field>
-            </div>
-            <div className="col-span-1">
-              <Field label={t.fieldCountryCode}>
-                <input
-                  type="text"
-                  maxLength={2}
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
-                  className="editor-input font-mono-tabular uppercase"
-                />
-              </Field>
-            </div>
-          </div>
-
-          <Field label={t.fieldMicroLocation} hint={t.fieldMicroLocationHint}>
+          <Field label={t.fieldMicroLocation}>
             <textarea
               rows={2}
               value={microLocation}
               onChange={(e) => setMicroLocation(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t.fieldDistrict}>
-              <input
-                type="text"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="editor-input"
-              />
-            </Field>
-            <Field label={t.fieldTimezone}>
-              <input
-                type="text"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="editor-input font-mono-tabular"
-              />
-            </Field>
-          </div>
-
-          <Field label={t.fieldAddress}>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
-
-          <Field label={t.fieldAliases} hint={t.fieldAliasesHint}>
-            <input
-              type="text"
-              value={aliasesText}
-              onChange={(e) => setAliasesText(e.target.value)}
+              placeholder={t.fieldMicroLocationPlaceholder}
               className="editor-input"
             />
           </Field>
         </div>
 
-        {/* Section 2: Instrument & Status */}
-        <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
+        {/* 3. Piano Type & Status */}
+        <div className="space-y-3">
           <Field label={t.fieldPianoType}>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(['grand', 'upright', 'digital', 'other'] as PianoType[]).map((pt) => (
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['upright', 'grand', 'digital'] as PianoType[]).map((pt) => (
                 <button
                   key={pt}
                   type="button"
                   onClick={() => setPianoType(pt)}
-                  className={`rounded-md border px-2 py-1.5 text-[11.5px] font-medium transition ${
+                  className={`rounded-md border py-1.5 text-[12px] font-medium transition ${
                     pianoType === pt
                       ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
                   {t.typeLabel[pt]}
@@ -400,258 +380,306 @@ export function PianoEditor({
             </div>
           </Field>
 
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t.fieldBrand}>
-              <input
-                type="text"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="editor-input"
-              />
-            </Field>
-            <Field label={t.fieldModel}>
-              <input
-                type="text"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="editor-input"
-              />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t.fieldFinish}>
-              <input
-                type="text"
-                value={finish}
-                onChange={(e) => setFinish(e.target.value)}
-                className="editor-input"
-              />
-            </Field>
-            <Field label={t.fieldStatus}>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as PianoStatus)}
-                className="editor-input"
-              >
-                {(['active', 'limited', 'temporarily_closed', 'removed', 'unverified'] as PianoStatus[]).map(
-                  (st) => (
-                    <option key={st} value={st}>
-                      {t.statusLabel[st]}
-                    </option>
-                  )
-                )}
-              </select>
-            </Field>
-          </div>
-
-          <Field label={t.fieldConditionRating}>
-            <div className="grid grid-cols-5 gap-1">
-              {[1, 2, 3, 4, 5].map((n) => (
+          <Field label={t.fieldStatus}>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(['active', 'limited', 'temporarily_closed', 'removed'] as PianoStatus[]).map((st) => (
                 <button
-                  key={n}
+                  key={st}
                   type="button"
-                  onClick={() => setConditionRating(n)}
-                  className={`font-mono-tabular h-7 rounded border text-[12px] font-medium ${
-                    conditionRating === n
-                      ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                  onClick={() => setStatus(st)}
+                  className={`rounded-md border py-1.5 text-[11.5px] font-medium transition ${
+                    status === st
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  {n}
+                  {t.statusLabel[st]}
                 </button>
               ))}
             </div>
           </Field>
-
-          <Field label={t.knownIssues}>
-            <div className="flex flex-wrap gap-1.5">
-              {ALL_ISSUES.map((tag) => {
-                const active = issueTags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() =>
-                      setIssueTags(
-                        active ? issueTags.filter((x) => x !== tag) : [...issueTags, tag]
-                      )
-                    }
-                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                      active
-                        ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    {t.issueLabel[tag]}
-                  </button>
-                );
-              })}
-            </div>
-          </Field>
-
-          <Field label={t.fieldConditionNotes}>
-            <textarea
-              rows={2}
-              value={conditionNotes}
-              onChange={(e) => setConditionNotes(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
         </div>
 
-        {/* Section 3: Opening Hours & Structured Rules */}
-        <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
-          <label className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--ink-primary)]">
+        {/* 4. Opening Hours (Single clean field + 24h switch) */}
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Field label={t.fieldHours}>
+              <input
+                type="text"
+                disabled={is24h}
+                value={is24h ? '00:00–24:00' : hoursText}
+                onChange={(e) => setHoursText(e.target.value)}
+                placeholder={t.fieldHoursPlaceholder}
+                className="editor-input font-mono-tabular disabled:opacity-60"
+              />
+            </Field>
+          </div>
+          <label className="flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--ink-primary)]">
             <input
               type="checkbox"
               checked={is24h}
               onChange={(e) => setIs24h(e.target.checked)}
-              className="h-4 w-4 accent-[var(--accent)]"
+              className="h-3.5 w-3.5 accent-[var(--accent)]"
             />
             <span>{t.fieldIs24h}</span>
           </label>
+        </div>
 
-          {!is24h && (
-            <div className="grid grid-cols-2 gap-2">
-              <Field label={t.fieldOpenTime}>
-                <input
-                  type="time"
-                  value={openTime}
-                  onChange={(e) => setOpenTime(e.target.value)}
-                  className="editor-input font-mono-tabular"
-                />
-              </Field>
-              <Field label={t.fieldCloseTime}>
-                <input
-                  type="time"
-                  value={closeTime}
-                  onChange={(e) => setCloseTime(e.target.value)}
-                  className="editor-input font-mono-tabular"
-                />
-              </Field>
-            </div>
+        {/* 5. Condition Rating & Notes */}
+        <div className="space-y-3">
+          {status !== 'removed' && (
+            <Field label={t.fieldConditionRating}>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setConditionRating(conditionRating === n ? null : n)}
+                    className={`font-mono-tabular h-8 rounded-md border text-[12px] font-medium transition ${
+                      conditionRating === n
+                        ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </Field>
           )}
 
-          <Field label={t.fieldHoursSummary}>
-            <input
-              type="text"
-              value={hoursSummary}
-              onChange={(e) => setHoursSummary(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t.fieldAccessType}>
-              <select
-                value={accessType}
-                onChange={(e) => setAccessType(e.target.value as AccessType)}
-                className="editor-input"
-              >
-                {(['free', 'ticket_gate', 'purchase_required', 'reservation', 'admission_fee'] as AccessType[]).map(
-                  (a) => (
-                    <option key={a} value={a}>
-                      {t.accessLabel[a]}
-                    </option>
-                  )
-                )}
-              </select>
-            </Field>
-            <Field label={t.fieldTimeLimit}>
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={timeLimit}
-                onChange={(e) => setTimeLimit(e.target.value)}
-                className="editor-input font-mono-tabular"
-              />
-            </Field>
-          </div>
-
-          <div className="flex flex-wrap gap-4 py-1">
-            <label className="flex items-center gap-1.5 text-[12px]">
-              <input
-                type="checkbox"
-                checked={isIndoor}
-                onChange={(e) => setIsIndoor(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
-              <span>{t.fieldIsIndoor}</span>
-            </label>
-            <label className="flex items-center gap-1.5 text-[12px]">
-              <input
-                type="checkbox"
-                checked={weatherDependent}
-                onChange={(e) => setWeatherDependent(e.target.checked)}
-                className="h-4 w-4 accent-[var(--accent)]"
-              />
-              <span>{t.weatherSensitive}</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <TriStateRule t={t} label={t.duetLabel} value={duetAllowed} onChange={setDuetAllowed} />
-            <TriStateRule
-              t={t}
-              label={t.ensembleLabel}
-              value={otherInstrumentsAllowed}
-              onChange={setOtherInstrumentsAllowed}
-            />
-            <TriStateRule
-              t={t}
-              label={t.singingLabel}
-              value={singingAllowed}
-              onChange={setSingingAllowed}
-            />
-            <TriStateRule
-              t={t}
-              label={t.filmingLabel}
-              value={filmingAllowed}
-              onChange={setFilmingAllowed}
-            />
-          </div>
-
-          <Field label={t.fieldRuleNotes}>
+          <Field label={t.fieldNotes}>
             <textarea
               rows={2}
-              value={ruleNotes}
-              onChange={(e) => setRuleNotes(e.target.value)}
-              className="editor-input"
-            />
-          </Field>
-
-          <Field label={t.fieldSourceUrl}>
-            <input
-              type="url"
-              value={sourceUrl}
-              onChange={(e) => setSourceUrl(e.target.value)}
-              placeholder="https://..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t.fieldNotesPlaceholder}
               className="editor-input"
             />
           </Field>
         </div>
 
-        {/* Section 4: Optional Attribution & Summary */}
-        <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
-          <Field label={t.fieldEditSummary}>
-            <input
-              type="text"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder={t.fieldEditSummaryPlaceholder}
-              className="editor-input"
+        {/* Collapsible Group A: Brand, Access & Playing Rules */}
+        <div className="border-t border-[var(--border-hairline)] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowMoreInstrument((v) => !v)}
+            className="flex w-full items-center justify-between py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            <span>{t.sectionMoreInstrument}</span>
+            <ChevronIcon
+              size={14}
+              className={`transition-transform ${showMoreInstrument ? 'rotate-180' : ''}`}
             />
-          </Field>
-          <Field label={t.fieldEditorName}>
-            <input
-              type="text"
-              value={editorName}
-              onChange={(e) => setEditorName(e.target.value)}
-              className="editor-input"
+          </button>
+
+          {showMoreInstrument && (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t.fieldBrand}>
+                  <input
+                    type="text"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    placeholder="Yamaha / Kawai / Steinway"
+                    className="editor-input"
+                  />
+                </Field>
+                <Field label={t.fieldModel}>
+                  <input
+                    type="text"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="C3X / U1"
+                    className="editor-input"
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t.fieldAccessType}>
+                  <select
+                    value={accessType}
+                    onChange={(e) => setAccessType(e.target.value as AccessType)}
+                    className="editor-input"
+                  >
+                    {(
+                      ['free', 'ticket_gate', 'purchase_required', 'reservation', 'admission_fee'] as AccessType[]
+                    ).map((a) => (
+                      <option key={a} value={a}>
+                        {t.accessLabel[a]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t.fieldTimeLimit}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={timeLimit}
+                    onChange={(e) => setTimeLimit(e.target.value)}
+                    placeholder="10"
+                    className="editor-input font-mono-tabular"
+                  />
+                </Field>
+              </div>
+
+              <div className="flex flex-wrap gap-4 py-0.5">
+                <label className="flex cursor-pointer items-center gap-1.5 text-[12px]">
+                  <input
+                    type="checkbox"
+                    checked={isIndoor}
+                    onChange={(e) => setIsIndoor(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--accent)]"
+                  />
+                  <span>{t.fieldIsIndoor}</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5 text-[12px]">
+                  <input
+                    type="checkbox"
+                    checked={weatherDependent}
+                    onChange={(e) => setWeatherDependent(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--accent)]"
+                  />
+                  <span>{t.weatherSensitive}</span>
+                </label>
+              </div>
+
+              <Field label={t.knownIssues}>
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_ISSUES.map((tag) => {
+                    const active = issueTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setIssueTags(
+                            active ? issueTags.filter((x) => x !== tag) : [...issueTags, tag]
+                          )
+                        }
+                        className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                          active
+                            ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        {t.issueLabel[tag]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+
+              <div className="grid grid-cols-2 gap-2">
+                <TriStateRule t={t} label={t.duetLabel} value={duetAllowed} onChange={setDuetAllowed} />
+                <TriStateRule
+                  t={t}
+                  label={t.ensembleLabel}
+                  value={otherInstrumentsAllowed}
+                  onChange={setOtherInstrumentsAllowed}
+                />
+                <TriStateRule
+                  t={t}
+                  label={t.singingLabel}
+                  value={singingAllowed}
+                  onChange={setSingingAllowed}
+                />
+                <TriStateRule
+                  t={t}
+                  label={t.filmingLabel}
+                  value={filmingAllowed}
+                  onChange={setFilmingAllowed}
+                />
+              </div>
+
+              <Field label={t.fieldSourceUrl}>
+                <input
+                  type="url"
+                  value={sourceUrl}
+                  onChange={(e) => setSourceUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="editor-input"
+                />
+              </Field>
+            </div>
+          )}
+        </div>
+
+        {/* Collapsible Group B: Address, English Name & Aliases */}
+        <div className="border-t border-[var(--border-hairline)] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowMoreLocation((v) => !v)}
+            className="flex w-full items-center justify-between py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+          >
+            <span>{t.sectionMoreLocation}</span>
+            <ChevronIcon
+              size={14}
+              className={`transition-transform ${showMoreLocation ? 'rotate-180' : ''}`}
             />
-          </Field>
+          </button>
+
+          {showMoreLocation && (
+            <div className="mt-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t.fieldCity}>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="editor-input"
+                  />
+                </Field>
+                <Field label={t.fieldCountry}>
+                  <input
+                    type="text"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    className="editor-input"
+                  />
+                </Field>
+              </div>
+              <Field label={t.fieldNameEn}>
+                <input
+                  type="text"
+                  value={nameEn}
+                  onChange={(e) => setNameEn(e.target.value)}
+                  className="editor-input"
+                />
+              </Field>
+              <Field label={t.fieldAddress}>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="editor-input"
+                />
+              </Field>
+              <Field label={t.fieldAliases}>
+                <input
+                  type="text"
+                  value={aliasesText}
+                  onChange={(e) => setAliasesText(e.target.value)}
+                  placeholder={t.fieldAliasesPlaceholder}
+                  className="editor-input"
+                />
+              </Field>
+            </div>
+          )}
+        </div>
+
+        {/* Tiny Optional Edit Note */}
+        <div className="border-t border-[var(--border-hairline)] pt-3">
+          <input
+            type="text"
+            value={editNote}
+            onChange={(e) => setEditNote(e.target.value)}
+            placeholder={t.fieldEditNotePlaceholder}
+            aria-label={t.fieldEditNote}
+            className="editor-input"
+          />
         </div>
 
         {error && (
@@ -661,7 +689,7 @@ export function PianoEditor({
         )}
       </div>
 
-      {/* Sticky Footer Actions */}
+      {/* Sticky Footer */}
       <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
         <button
           type="button"
@@ -684,18 +712,15 @@ export function PianoEditor({
 
 function Field({
   label,
-  hint,
   children,
 }: {
   label: string;
-  hint?: string;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
       <div className="mb-1 text-[11.5px] font-medium text-[var(--ink-secondary)]">{label}</div>
       {children}
-      {hint && <div className="mt-1 text-[10.5px] text-[var(--ink-tertiary)]">{hint}</div>}
     </label>
   );
 }

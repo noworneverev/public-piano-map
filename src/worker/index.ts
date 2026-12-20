@@ -754,6 +754,174 @@ app.post('/api/pianos/:id/revert', async (c) => {
   });
 });
 
+// Detect image MIME strictly by magic bytes (prevents spoofed uploads)
+function detectImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return 'image/png';
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+// List uploaded photos for a piano
+app.get('/api/pianos/:id/photos', async (c) => {
+  const id = c.req.param('id');
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, piano_id, content_type, size_bytes, caption, uploader_name, created_at FROM piano_photos WHERE piano_id = ? ORDER BY created_at DESC LIMIT 24'
+  )
+    .bind(id)
+    .all<{
+      id: string;
+      piano_id: string;
+      content_type: string;
+      size_bytes: number;
+      caption: string | null;
+      uploader_name: string;
+      created_at: string;
+    }>();
+
+  const photos = (results ?? []).map((r) => ({
+    id: r.id,
+    pianoId: r.piano_id,
+    url: `/api/photos/${r.id}`,
+    caption: r.caption,
+    uploaderName: r.uploader_name,
+    sizeBytes: Number(r.size_bytes),
+    createdAt: r.created_at,
+  }));
+
+  return c.json({ photos });
+});
+
+// Direct photo upload (compressed client-side WebP/JPEG -> D1 BLOB, $0 no R2 needed)
+app.post('/api/pianos/:id/photos', async (c) => {
+  const id = c.req.param('id');
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) {
+    return c.json({ error: 'Expected multipart form data with a photo file' }, 400);
+  }
+
+  const fileEntry = formData.get('file');
+  if (!fileEntry || typeof fileEntry === 'string') {
+    return c.json({ error: 'Photo file is required' }, 400);
+  }
+  const file = fileEntry as File;
+
+  const clientToken = String(formData.get('clientToken') ?? '');
+  const caption = String(formData.get('caption') ?? '').trim().slice(0, 140) || null;
+  const uploaderName = String(formData.get('uploaderName') ?? '').trim().slice(0, 40) || 'Anonymous';
+
+  const actorHash = await getActorHash(c, clientToken || undefined);
+  const limit = await checkRateLimit(c.env.DB, `photo:${actorHash}`, 18, 3600);
+  if (!limit.allowed) {
+    return c.json({ error: 'Too many photo uploads recently. Please wait a bit.' }, 429);
+  }
+
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  const MAX_BYTES = 350 * 1024; // 350 KB compressed limit
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
+    return c.json({ error: 'Photo must be under 350 KB after compression.' }, 413);
+  }
+
+  const mime = detectImageMime(bytes);
+  if (!mime) {
+    return c.json({ error: 'Unsupported image format. Please upload JPG, PNG, or WebP.' }, 415);
+  }
+
+  const current = await resolvePianoForWrite(c.env.DB, c.req.url, c.env.ASSETS, id);
+  if (!current) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  const photoId = `ph-${crypto.randomUUID().slice(0, 12)}`;
+  const photoUrl = `/api/photos/${photoId}`;
+  const now = new Date().toISOString();
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO piano_photos (
+        id, piano_id, content_type, size_bytes, data, caption, uploader_name, uploader_hash, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(photoId, id, mime, bytes.byteLength, bytes, caption, uploaderName, actorHash, now),
+    c.env.DB.prepare(
+      'UPDATE pianos SET photo_url = ?, updated_at = ? WHERE id = ?'
+    ).bind(photoUrl, now, id),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const updatedRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json(
+    {
+      photo: {
+        id: photoId,
+        pianoId: id,
+        url: photoUrl,
+        caption,
+        uploaderName,
+        sizeBytes: bytes.byteLength,
+        createdAt: now,
+      },
+      piano: updatedRow ? rowToPiano(updatedRow) : { ...current, photoUrl },
+      datasetVersion,
+    },
+    201
+  );
+});
+
+// Serve uploaded photo with 1-year immutable CDN caching (zero repeat D1 reads!)
+app.get('/api/photos/:photoId', async (c) => {
+  const photoId = c.req.param('photoId');
+  const row = await c.env.DB.prepare(
+    'SELECT content_type, data FROM piano_photos WHERE id = ? LIMIT 1'
+  )
+    .bind(photoId)
+    .first<{ content_type: string; data: ArrayBuffer | Uint8Array | number[] }>();
+
+  if (!row || !row.data) {
+    return c.json({ error: 'Photo not found' }, 404);
+  }
+
+  const rawBytes =
+    row.data instanceof Uint8Array
+      ? row.data
+      : row.data instanceof ArrayBuffer
+        ? new Uint8Array(row.data)
+        : new Uint8Array(row.data);
+
+  return new Response(rawBytes, {
+    headers: {
+      'Content-Type': row.content_type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
 // Lightweight free reverse geocoding proxy for "+ Add Piano" pin drop
 app.get('/api/geocode/reverse', async (c) => {
   const lat = Number(c.req.query('lat'));

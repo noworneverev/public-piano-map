@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { computeOpenState, getDaysSince } from '../../shared/hours';
-import type { IssueTag, Piano, PianoRevision, PianoStatus } from '../../shared/types';
+import type { IssueTag, Piano, PianoPhoto, PianoRevision, PianoStatus } from '../../shared/types';
 import {
+  fetchPianoPhotos,
   fetchPianoRevisions,
   getSavedNickname,
   revertPianoApi,
-  saveNickname,
+  uploadPianoPhotoApi,
   verifyPianoApi,
 } from '../lib/api';
 import type { Translations } from '../lib/i18n';
 import {
   ArrowLeftIcon,
+  CameraIcon,
   CheckCircleIcon,
   ClockIcon,
+  CloseIcon,
   CompassIcon,
   EditIcon,
   ExternalLinkIcon,
@@ -58,8 +61,13 @@ export function PianoDetail({
   const [reportRating, setReportRating] = useState<number>(piano.conditionRating ?? 4);
   const [reportIssues, setReportIssues] = useState<IssueTag[]>(piano.issueTags);
   const [reportNotes, setReportNotes] = useState<string>(piano.conditionNotes ?? '');
-  const [reportNickname, setReportNickname] = useState<string>(() => getSavedNickname());
   const [reportError, setReportError] = useState<string | null>(null);
+
+  const [photos, setPhotos] = useState<PianoPhoto[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
   const [revisions, setRevisions] = useState<PianoRevision[]>([]);
   const [loadingRev, setLoadingRev] = useState(false);
   const [revertingId, setRevertingId] = useState<string | null>(null);
@@ -74,6 +82,14 @@ export function PianoDetail({
     setReportIssues(piano.issueTags);
     setReportNotes(piano.conditionNotes ?? '');
     setReportError(null);
+
+    let active = true;
+    fetchPianoPhotos(piano.id).then((list) => {
+      if (active) setPhotos(list);
+    });
+    return () => {
+      active = false;
+    };
   }, [piano.id, piano.version]);
 
   useEffect(() => {
@@ -87,6 +103,29 @@ export function PianoDetail({
 
   const openState = computeOpenState(piano.hours, piano.timezone, piano.status);
   const days = getDaysSince(piano.lastVerifiedAt);
+
+  const galleryUrls = [
+    ...photos.map((p) => p.url),
+    ...(piano.photoUrl && !photos.some((p) => p.url === piano.photoUrl) ? [piano.photoUrl] : []),
+  ];
+  const heroPhoto = galleryUrls[0] ?? null;
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const { photo, piano: updated } = await uploadPianoPhotoApi(piano.id, file);
+      setPhotos((prev) => [photo, ...prev]);
+      onPianoUpdated(updated);
+      onToast(t.photoUploaded);
+    } catch (err) {
+      onToast((err as Error).message);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   const handleQuickVerify = async () => {
     if (verifying) return;
@@ -111,14 +150,13 @@ export function PianoDetail({
     setVerifying(true);
     setReportError(null);
     try {
-      saveNickname(reportNickname);
       const updated = await verifyPianoApi(piano.id, {
         status: reportStatus,
         conditionRating: reportStatus === 'removed' ? null : reportRating,
         conditionNotes: reportNotes.trim() || null,
         issueTags: reportIssues,
-        editorName: reportNickname.trim() || undefined,
-        summary: `Condition report (${t.statusLabel[reportStatus]})`,
+        editorName: getSavedNickname() || undefined,
+        summary: `Updated status (${t.statusLabel[reportStatus]})`,
       });
       onPianoUpdated(updated);
       setShowReport(false);
@@ -164,15 +202,80 @@ export function PianoDetail({
     piano.name
   )}`;
 
-  const formatBool = (val: boolean | null) => {
-    if (val === true) return { text: t.allowed, cls: 'text-[var(--status-active)]' };
-    if (val === false) return { text: t.notAllowed, cls: 'text-[var(--ink-tertiary)]' };
-    return { text: t.unknown, cls: 'text-[var(--ink-tertiary)]' };
-  };
+  // Build only known rule cells so sparse entries stay clean instead of full of "Unknown"
+  const ruleItems: Array<{ label: string; value: string; cls?: string }> = [];
+  if (piano.rules.timeLimitMinutes) {
+    ruleItems.push({ label: t.timeLimit, value: t.minutesPerTurn(piano.rules.timeLimitMinutes) });
+  }
+  if (piano.accessType !== 'free') {
+    ruleItems.push({
+      label: t.accessEntry,
+      value: t.accessLabel[piano.accessType],
+      cls: 'text-[var(--status-limited)]',
+    });
+  } else {
+    ruleItems.push({ label: t.accessEntry, value: t.accessLabel.free });
+  }
+  ruleItems.push({
+    label: t.environmentLabel,
+    value: piano.isIndoor ? t.indoor : t.outdoor,
+  });
+  if (piano.rules.weatherDependent) {
+    ruleItems.push({ label: t.weatherLabel, value: t.weatherSensitive });
+  }
+  if (piano.rules.duetAllowed !== null) {
+    ruleItems.push({
+      label: t.duetLabel,
+      value: piano.rules.duetAllowed ? t.allowed : t.notAllowed,
+      cls: piano.rules.duetAllowed ? 'text-[var(--status-active)]' : 'text-[var(--ink-tertiary)]',
+    });
+  }
+  if (piano.rules.otherInstrumentsAllowed !== null) {
+    ruleItems.push({
+      label: t.ensembleLabel,
+      value: piano.rules.otherInstrumentsAllowed ? t.allowed : t.notAllowed,
+      cls: piano.rules.otherInstrumentsAllowed
+        ? 'text-[var(--status-active)]'
+        : 'text-[var(--ink-tertiary)]',
+    });
+  }
+  if (piano.rules.singingAllowed !== null) {
+    ruleItems.push({
+      label: t.singingLabel,
+      value: piano.rules.singingAllowed ? t.allowed : t.notAllowed,
+      cls: piano.rules.singingAllowed ? 'text-[var(--status-active)]' : 'text-[var(--ink-tertiary)]',
+    });
+  }
+  if (piano.rules.filmingAllowed !== null) {
+    ruleItems.push({
+      label: t.filmingLabel,
+      value: piano.rules.filmingAllowed ? t.allowed : t.notAllowed,
+      cls: piano.rules.filmingAllowed ? 'text-[var(--status-active)]' : 'text-[var(--ink-tertiary)]',
+    });
+  }
+
+  const hasHoursInfo = Boolean(piano.hours.is24h || piano.hours.summary || piano.hours.days);
+  const hasInstrumentInfo = Boolean(
+    piano.brand ||
+      piano.model ||
+      piano.finish ||
+      piano.conditionRating ||
+      piano.conditionNotes ||
+      piano.issueTags.length > 0
+  );
+  const isSparseEntry = !piano.microLocation && !hasHoursInfo && !piano.brand;
 
   return (
     <div className="flex flex-col">
-      {/* Top Sticky Sub-Nav */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
+
+      {/* Sticky Top Sub-Nav */}
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-3 py-2 backdrop-blur-sm">
         <button
           type="button"
@@ -212,6 +315,37 @@ export function PianoDetail({
           </button>
         </div>
       </div>
+
+      {/* Uploaded Photo Cover & Gallery Strip */}
+      {heroPhoto && tab === 'overview' && (
+        <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(heroPhoto)}
+            className="block w-full overflow-hidden focus:outline-none"
+          >
+            <img
+              src={heroPhoto}
+              alt={piano.name}
+              className="h-44 w-full object-cover transition duration-300 hover:scale-[1.02]"
+            />
+          </button>
+          {galleryUrls.length > 1 && (
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2">
+              {galleryUrls.map((url) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => setLightboxUrl(url)}
+                  className="h-12 w-16 shrink-0 overflow-hidden rounded border border-[var(--border-hairline)]"
+                >
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Editorial Dossier Header */}
       <div className="border-b border-[var(--border-hairline)] px-4 pt-4 pb-3.5">
@@ -263,13 +397,13 @@ export function PianoDetail({
           <span className="tabular-nums">{t.verifiedCount(piano.verifiedCount)}</span>
         </div>
 
-        {/* Zero-Login Action Strip */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2">
+        {/* Clean Action Strip */}
+        <div className="mt-3.5 flex flex-wrap gap-2">
           <button
             type="button"
             disabled={verifying}
             onClick={handleQuickVerify}
-            className={`col-span-2 flex h-9 items-center justify-center gap-1.5 rounded-md border text-[12.5px] font-medium transition ${
+            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition ${
               justVerified
                 ? 'border-[var(--status-active)] bg-[var(--status-active-soft)] text-[var(--status-active)]'
                 : 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:opacity-90'
@@ -281,28 +415,39 @@ export function PianoDetail({
 
           <button
             type="button"
+            disabled={uploadingPhoto}
+            onClick={() => photoInputRef.current?.click()}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
+          >
+            <CameraIcon size={14} />
+            <span>{uploadingPhoto ? t.uploadingPhoto : t.addPhoto}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onEdit}
-            className="flex h-8.5 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
           >
             <EditIcon size={13.5} />
-            <span>{t.editNoLogin}</span>
+            <span>{t.editLabel}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowReport((v) => !v)}
-            className={`flex h-8.5 items-center justify-center gap-1.5 rounded-md border text-[12px] font-medium transition ${
+            title={t.reportStatus}
+            aria-label={t.reportStatus}
+            className={`flex h-9 w-9 items-center justify-center rounded-md border transition ${
               showReport
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            <FlagIcon size={13.5} />
-            <span>{t.reportStatus}</span>
+            <FlagIcon size={14} />
           </button>
         </div>
 
-        {/* Inline Quick Condition Report Form (Zero Login) */}
+        {/* Inline Quick Condition Report */}
         {showReport && (
           <form
             onSubmit={handleSubmitReport}
@@ -356,35 +501,30 @@ export function PianoDetail({
                   </div>
                 </div>
 
-                <div className="mt-2.5">
-                  <div className="mb-1 text-[11.5px] text-[var(--ink-secondary)]">
-                    {t.knownIssues}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {ALL_ISSUES.map((tag) => {
-                      const active = reportIssues.includes(tag);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() =>
-                            setReportIssues(
-                              active
-                                ? reportIssues.filter((x) => x !== tag)
-                                : [...reportIssues, tag]
-                            )
-                          }
-                          className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
+                <div className="mt-2.5 flex flex-wrap gap-1">
+                  {ALL_ISSUES.map((tag) => {
+                    const active = reportIssues.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setReportIssues(
                             active
-                              ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
-                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                          }`}
-                        >
-                          {t.issueLabel[tag]}
-                        </button>
-                      );
-                    })}
-                  </div>
+                              ? reportIssues.filter((x) => x !== tag)
+                              : [...reportIssues, tag]
+                          )
+                        }
+                        className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
+                          active
+                            ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                        }`}
+                      >
+                        {t.issueLabel[tag]}
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             )}
@@ -395,14 +535,6 @@ export function PianoDetail({
               onChange={(e) => setReportNotes(e.target.value)}
               placeholder={t.quickNotePlaceholder}
               className="mt-2.5 w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)]"
-            />
-
-            <input
-              type="text"
-              value={reportNickname}
-              onChange={(e) => setReportNickname(e.target.value)}
-              placeholder={t.fieldEditorName}
-              className="mt-2 w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)]"
             />
 
             {reportError && (
@@ -431,22 +563,33 @@ export function PianoDetail({
 
       {tab === 'overview' ? (
         <div className="divide-y divide-[var(--border-hairline)]">
-          {/* Last 50 Meters Callout + Navigation */}
+          {/* Exact Location & Navigation */}
           <section className="px-4 py-3.5">
-            <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
-              {t.last50Meters}
-            </div>
+            {(piano.microLocation || piano.address) && (
+              <>
+                <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
+                  {t.exactSpot}
+                </div>
+                <div className="mt-2 rounded-r-md border-l-2 border-[var(--accent)] bg-[var(--bg-subtle)] px-3 py-2.5">
+                  {piano.microLocation && (
+                    <p className="text-[13px] font-medium leading-relaxed text-[var(--ink-primary)]">
+                      {piano.microLocation}
+                    </p>
+                  )}
+                  {piano.address && (
+                    <p
+                      className={`${
+                        piano.microLocation ? 'mt-1 text-[11.5px] text-[var(--ink-tertiary)]' : 'text-[12.5px] text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {piano.address}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
 
-            <div className="mt-2 rounded-r-md border-l-2 border-[var(--accent)] bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="text-[13px] font-medium leading-relaxed text-[var(--ink-primary)]">
-                {piano.microLocation || piano.address || `${piano.city}, ${piano.country}`}
-              </p>
-              {piano.address && piano.microLocation && (
-                <p className="mt-1 text-[11.5px] text-[var(--ink-tertiary)]">{piano.address}</p>
-              )}
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className={`${piano.microLocation || piano.address ? 'mt-2.5' : ''} flex flex-wrap gap-1.5`}>
               <a
                 href={googleMapsUrl}
                 target="_blank"
@@ -476,194 +619,173 @@ export function PianoDetail({
             </div>
           </section>
 
-          {/* Live Timezone-Aware Opening Hours */}
-          <section className="px-4 py-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
-                {t.openingHours}
-              </span>
-              <span className="font-mono-tabular flex items-center gap-1 text-[11px] text-[var(--ink-tertiary)]">
-                <ClockIcon size={12} />
-                {t.localTime(openState.localTimeLabel)}
-              </span>
-            </div>
-
-            <div className="mt-2 flex items-baseline justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[13px] font-semibold ${
-                    openState.isOpen === true
-                      ? 'text-[var(--status-active)]'
-                      : openState.isOpen === false
-                        ? 'text-[var(--status-removed)]'
-                        : 'text-[var(--ink-secondary)]'
-                  }`}
-                >
-                  {openState.isOpen === true
-                    ? t.openNow
-                    : openState.isOpen === false
-                      ? t.closedNow
-                      : t.hoursUnknown}
+          {/* Opening Hours (only shown when recorded) */}
+          {hasHoursInfo && (
+            <section className="px-4 py-3.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
+                  {t.openingHours}
                 </span>
-                {openState.closesAt && (
-                  <span className="font-mono-tabular text-[12px] text-[var(--ink-secondary)]">
-                    · {t.closesAt(openState.closesAt)}
-                  </span>
-                )}
-                {!openState.isOpen && openState.opensAt && (
-                  <span className="font-mono-tabular text-[12px] text-[var(--ink-secondary)]">
-                    · {t.opensAt(openState.opensAt)}
-                  </span>
-                )}
-              </div>
-              {piano.hours.summary && (
-                <span className="font-mono-tabular text-[12px] text-[var(--ink-primary)]">
-                  {piano.hours.summary}
+                <span className="font-mono-tabular flex items-center gap-1 text-[11px] text-[var(--ink-tertiary)]">
+                  <ClockIcon size={12} />
+                  {t.localTime(openState.localTimeLabel)}
                 </span>
-              )}
-            </div>
-            {piano.hours.note && (
-              <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">{piano.hours.note}</p>
-            )}
-          </section>
-
-          {/* Instrument & Tuning Condition */}
-          <section className="px-4 py-3.5">
-            <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
-              {t.instrumentSpecs}
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
-              <div>
-                <div className="text-[11px] text-[var(--ink-tertiary)]">{t.brandModel}</div>
-                <div className="mt-0.5 font-medium text-[var(--ink-primary)]">
-                  {[piano.brand, piano.model].filter(Boolean).join(' ') || t.typeLabel[piano.pianoType]}
-                </div>
               </div>
 
-              <div>
-                <div className="text-[11px] text-[var(--ink-tertiary)]">{t.finishLabel}</div>
-                <div className="mt-0.5 font-medium text-[var(--ink-primary)]">
-                  {piano.finish || '—'}
-                </div>
-              </div>
-            </div>
-
-            {piano.conditionRating && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between text-[11.5px]">
-                  <span className="text-[var(--ink-tertiary)]">{t.conditionLabel}</span>
-                  <span className="font-medium text-[var(--ink-primary)]">
-                    <span className="font-mono-tabular">{piano.conditionRating}/5</span> ·{' '}
-                    {t.conditionScale[piano.conditionRating]}
-                  </span>
-                </div>
-                {/* Precision 5-Bar Acoustic Gauge (Non-Cliché) */}
-                <div className="mt-1.5 grid grid-cols-5 gap-1">
-                  {[1, 2, 3, 4, 5].map((n) => (
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {openState.isOpen !== null && (
                     <span
-                      key={n}
-                      className="h-1.5 rounded-sm"
-                      style={{
-                        backgroundColor:
-                          n <= (piano.conditionRating ?? 0)
-                            ? piano.conditionRating! >= 4
-                              ? 'var(--status-active)'
-                              : piano.conditionRating === 3
-                                ? 'var(--status-limited)'
-                                : 'var(--status-removed)'
-                            : 'var(--bg-hover)',
-                      }}
-                    />
+                      className={`text-[13px] font-semibold ${
+                        openState.isOpen
+                          ? 'text-[var(--status-active)]'
+                          : 'text-[var(--status-removed)]'
+                      }`}
+                    >
+                      {openState.isOpen ? t.openNow : t.closedNow}
+                    </span>
+                  )}
+                  {openState.closesAt && (
+                    <span className="font-mono-tabular text-[12px] text-[var(--ink-secondary)]">
+                      · {t.closesAt(openState.closesAt)}
+                    </span>
+                  )}
+                  {!openState.isOpen && openState.opensAt && (
+                    <span className="font-mono-tabular text-[12px] text-[var(--ink-secondary)]">
+                      · {t.opensAt(openState.opensAt)}
+                    </span>
+                  )}
+                </div>
+                {piano.hours.summary && (
+                  <span className="font-mono-tabular text-[12px] text-[var(--ink-primary)]">
+                    {piano.hours.summary}
+                  </span>
+                )}
+              </div>
+              {piano.hours.note && (
+                <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">{piano.hours.note}</p>
+              )}
+            </section>
+          )}
+
+          {/* Instrument & Condition (only shown when populated) */}
+          {hasInstrumentInfo && (
+            <section className="px-4 py-3.5">
+              <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
+                {t.instrumentSpecs}
+              </div>
+
+              {(piano.brand || piano.model || piano.finish) && (
+                <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+                  {(piano.brand || piano.model) && (
+                    <div>
+                      <div className="text-[11px] text-[var(--ink-tertiary)]">{t.brandModel}</div>
+                      <div className="mt-0.5 font-medium text-[var(--ink-primary)]">
+                        {[piano.brand, piano.model].filter(Boolean).join(' ')}
+                      </div>
+                    </div>
+                  )}
+                  {piano.finish && (
+                    <div>
+                      <div className="text-[11px] text-[var(--ink-tertiary)]">{t.finishLabel}</div>
+                      <div className="mt-0.5 font-medium text-[var(--ink-primary)]">
+                        {piano.finish}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {piano.conditionRating && (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[11.5px]">
+                    <span className="text-[var(--ink-tertiary)]">{t.conditionLabel}</span>
+                    <span className="font-medium text-[var(--ink-primary)]">
+                      <span className="font-mono-tabular">{piano.conditionRating}/5</span> ·{' '}
+                      {t.conditionScale[piano.conditionRating]}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-5 gap-1">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className="h-1.5 rounded-sm"
+                        style={{
+                          backgroundColor:
+                            n <= (piano.conditionRating ?? 0)
+                              ? piano.conditionRating! >= 4
+                                ? 'var(--status-active)'
+                                : piano.conditionRating === 3
+                                  ? 'var(--status-limited)'
+                                  : 'var(--status-removed)'
+                              : 'var(--bg-hover)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {piano.issueTags.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {piano.issueTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-[var(--status-limited-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-limited)]"
+                    >
+                      {t.issueLabel[tag]}
+                    </span>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
 
-            {piano.issueTags.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {piano.issueTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-[var(--status-limited-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-limited)]"
-                  >
-                    {t.issueLabel[tag]}
-                  </span>
-                ))}
-              </div>
-            )}
+              {piano.conditionNotes && (
+                <p className="mt-2.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                  {piano.conditionNotes}
+                </p>
+              )}
+            </section>
+          )}
 
-            {piano.conditionNotes && (
-              <p className="mt-2.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-                {piano.conditionNotes}
-              </p>
-            )}
-          </section>
-
-          {/* Structured Local Rules Matrix */}
+          {/* Local Rules Matrix (clean, only known items) */}
           <section className="px-4 py-3.5">
             <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
               {t.localRules}
             </div>
 
             <dl className="mt-2.5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--border-hairline)] text-[12px]">
-              <RuleCell
-                label={t.timeLimit}
-                value={
-                  piano.rules.timeLimitMinutes
-                    ? t.minutesPerTurn(piano.rules.timeLimitMinutes)
-                    : t.noStrictLimit
-                }
-              />
-              <RuleCell
-                label={t.accessEntry}
-                value={t.accessLabel[piano.accessType]}
-                highlight={piano.accessType === 'ticket_gate'}
-              />
-              <RuleCell
-                label={t.environmentLabel}
-                value={piano.isIndoor ? t.indoor : t.outdoor}
-              />
-              <RuleCell
-                label={t.weatherLabel}
-                value={piano.rules.weatherDependent ? t.weatherSensitive : t.allWeather}
-              />
-              <RuleCell
-                label={t.duetLabel}
-                value={formatBool(piano.rules.duetAllowed).text}
-                valueClass={formatBool(piano.rules.duetAllowed).cls}
-              />
-              <RuleCell
-                label={t.ensembleLabel}
-                value={formatBool(piano.rules.otherInstrumentsAllowed).text}
-                valueClass={formatBool(piano.rules.otherInstrumentsAllowed).cls}
-              />
-              <RuleCell
-                label={t.singingLabel}
-                value={formatBool(piano.rules.singingAllowed).text}
-                valueClass={formatBool(piano.rules.singingAllowed).cls}
-              />
-              <RuleCell
-                label={t.filmingLabel}
-                value={formatBool(piano.rules.filmingAllowed).text}
-                valueClass={formatBool(piano.rules.filmingAllowed).cls}
-              />
+              {ruleItems.map((item) => (
+                <div key={item.label} className="bg-[var(--bg-surface)] px-2.5 py-2">
+                  <dt className="text-[10.5px] text-[var(--ink-tertiary)]">{item.label}</dt>
+                  <dd className={`mt-0.5 font-medium ${item.cls ?? 'text-[var(--ink-primary)]'}`}>
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
             </dl>
 
             {piano.rules.notes && (
-              <div className="mt-3">
-                <div className="text-[11px] font-medium text-[var(--ink-tertiary)]">
-                  {t.etiquetteNotes}
-                </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-                  {piano.rules.notes}
-                </p>
+              <p className="mt-2.5 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                {piano.rules.notes}
+              </p>
+            )}
+
+            {isSparseEntry && (
+              <div className="mt-3 flex items-center justify-between rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-[12px]">
+                <span className="text-[var(--ink-secondary)]">{t.sparseDetailsPrompt}</span>
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="shrink-0 font-medium text-[var(--accent)] hover:underline"
+                >
+                  {t.editLabel}
+                </button>
               </div>
             )}
 
             <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5 text-[11px] text-[var(--ink-tertiary)]">
               <span className="font-mono-tabular">
-                {piano.lat.toFixed(5)}, {piano.lng.toFixed(5)} · {piano.timezone}
+                {piano.lat.toFixed(5)}, {piano.lng.toFixed(5)}
               </span>
               {piano.sourceUrl && (
                 <a
@@ -680,25 +802,22 @@ export function PianoDetail({
           </section>
         </div>
       ) : (
-        /* Wikipedia-Grade Revision History & 1-Click Revert Tab */
+        /* Revision History & 1-Click Restore */
         <div className="px-4 py-3.5">
-          <div className="text-[12px] font-semibold text-[var(--ink-primary)]">
+          <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
             {t.revisionHistoryTitle}
           </div>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--ink-tertiary)]">
-            {t.revisionHistoryHint}
-          </p>
 
           {loadingRev ? (
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-2">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
+                <div key={i} className="h-14 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
               ))}
             </div>
           ) : revisions.length === 0 ? (
-            <div className="mt-4 text-[12.5px] text-[var(--ink-tertiary)]">{t.noRevisions}</div>
+            <div className="mt-3 text-[12.5px] text-[var(--ink-tertiary)]">{t.noRevisions}</div>
           ) : (
-            <ol className="mt-3 space-y-2.5">
+            <ol className="mt-3 space-y-2">
               {revisions.map((rev, idx) => (
                 <li
                   key={rev.id}
@@ -718,20 +837,13 @@ export function PianoDetail({
                     </span>
                   </div>
 
-                  <div className="mt-1 text-[11.5px] text-[var(--ink-secondary)]">
-                    {rev.editorName}{' '}
-                    <span className="font-mono-tabular text-[10.5px] text-[var(--ink-tertiary)]">
-                      #{rev.editorHash.slice(0, 6)}
-                    </span>
-                  </div>
-
                   {rev.summary && (
-                    <p className="mt-1 text-[12px] text-[var(--ink-primary)]">{rev.summary}</p>
+                    <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">{rev.summary}</p>
                   )}
 
                   {rev.changedFields.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
-                      {rev.changedFields.slice(0, 8).map((field) => (
+                      {rev.changedFields.slice(0, 6).map((field) => (
                         <span
                           key={field}
                           className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ink-tertiary)]"
@@ -751,9 +863,7 @@ export function PianoDetail({
                         className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline disabled:opacity-50"
                       >
                         <UndoIcon size={12} />
-                        <span>
-                          {revertingId === rev.id ? t.reverting : t.revertToVersion}
-                        </span>
+                        <span>{revertingId === rev.id ? t.reverting : t.revertToVersion}</span>
                       </button>
                     </div>
                   )}
@@ -763,31 +873,31 @@ export function PianoDetail({
           )}
         </div>
       )}
-    </div>
-  );
-}
 
-function RuleCell({
-  label,
-  value,
-  valueClass,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  valueClass?: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="bg-[var(--bg-surface)] px-2.5 py-2">
-      <dt className="text-[10.5px] text-[var(--ink-tertiary)]">{label}</dt>
-      <dd
-        className={`mt-0.5 font-medium ${
-          highlight ? 'text-[var(--status-limited)]' : valueClass ?? 'text-[var(--ink-primary)]'
-        }`}
-      >
-        {value}
-      </dd>
+      {/* Fullscreen Photo Lightbox */}
+      {lightboxUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            aria-label={t.closeDrawer}
+            className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <CloseIcon size={18} />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt={piano.name}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

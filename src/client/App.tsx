@@ -302,7 +302,7 @@ export function App() {
     setEditCoords(null);
     setCameraCommand({ id: Date.now(), lat: saved.lat, lng: saved.lng, zoom: 15 });
     syncUrl(saved);
-    showToast(drawerMode === 'create' ? `${saved.name} — Published` : t.saveChanges);
+    showToast(drawerMode === 'create' ? saved.name : t.saveChanges);
   };
 
   const handlePianoUpdated = (updated: Piano) => {
@@ -421,6 +421,8 @@ export function App() {
       <header className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex items-start justify-between gap-2 sm:top-3.5 sm:right-4 sm:left-4">
         <SearchBar
           t={t}
+          locale={locale}
+          onChangeLocale={setLocale}
           filters={filters}
           onChangeFilters={(next) => {
             setFilters(next);

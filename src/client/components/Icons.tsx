@@ -328,3 +328,17 @@ export function UndoIcon({ size = 14, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function CameraIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        d="M4 8.5A2 2 0 0 1 6 6.5H8.2L9.6 4.5H14.4L15.8 6.5H18A2 2 0 0 1 20 8.5V17.5A2 2 0 0 1 18 19.5H6A2 2 0 0 1 4 17.5V8.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13" r="3.2" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}

@@ -152,5 +152,15 @@ export interface SearchFilters {
   withinBounds: boolean;
 }
 
+export interface PianoPhoto {
+  id: string;
+  pianoId: string;
+  url: string;
+  caption: string | null;
+  uploaderName: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export type Locale = 'zh-TW' | 'en' | 'ja';
 export type ThemeMode = 'light' | 'dark';

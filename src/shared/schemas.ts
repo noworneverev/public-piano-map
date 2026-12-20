@@ -43,6 +43,19 @@ export const issueTagSchema = z.enum([
   'weather_wear',
 ]);
 
+const optionalPhotoUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (val) => val === '' || /^https?:\/\/.+/i.test(val) || /^\/api\/photos\/[a-z0-9-]+$/i.test(val),
+    'Must be a valid http(s) URL or uploaded photo path'
+  )
+  .transform((val) => (val === '' ? null : val))
+  .nullable()
+  .optional()
+  .default(null);
+
 const optionalHttpUrl = z
   .string()
   .trim()
@@ -98,7 +111,7 @@ export const pianoCreateSchema = z.object({
     notes: null,
   }),
   hours: pianoHoursSchema.optional().default({}),
-  photoUrl: optionalHttpUrl,
+  photoUrl: optionalPhotoUrl,
   sourceUrl: optionalHttpUrl,
   editorName: z.string().trim().max(40).optional(),
   summary: z.string().trim().max(200).optional(),

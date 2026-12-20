@@ -353,6 +353,22 @@ export async function ensureInitialized(db: D1Database): Promise<void> {
         updated_at TEXT NOT NULL
       )
     `),
+    db.prepare(`
+      CREATE TABLE IF NOT EXISTS piano_photos (
+        id TEXT PRIMARY KEY,
+        piano_id TEXT NOT NULL,
+        content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        caption TEXT,
+        uploader_name TEXT NOT NULL DEFAULT 'Anonymous',
+        uploader_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `),
+    db.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_photos_piano_created ON piano_photos(piano_id, created_at DESC)`
+    ),
     db.prepare(
       `INSERT OR IGNORE INTO meta_state (key, value, updated_at) VALUES ('dataset_version', '1', datetime('now'))`
     ),

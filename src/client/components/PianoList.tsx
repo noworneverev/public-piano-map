@@ -77,10 +77,14 @@ export function PianoList({
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-4 py-2 text-[11.5px] text-[var(--ink-secondary)]">
         <span className="font-mono-tabular font-medium text-[var(--ink-primary)]">
           {withinBounds
-            ? `${t.pianosInView(items.length)} · ${t.pianosWorldwide(totalWorldwide)}`
+            ? t.pianosInView(items.length)
             : `${items.length.toLocaleString()} / ${t.pianosWorldwide(totalWorldwide)}`}
         </span>
-        <span className="text-[11px] text-[var(--ink-tertiary)]">{t.noLoginBadge}</span>
+        {withinBounds && (
+          <span className="font-mono-tabular text-[11px] text-[var(--ink-tertiary)]">
+            {t.pianosWorldwide(totalWorldwide)}
+          </span>
+        )}
       </div>
 
       {/* Hairline-Separated Precision List */}
@@ -116,20 +120,29 @@ export function PianoList({
                       : 'hover:bg-[var(--bg-subtle)]'
                 }`}
               >
-                {/* Piano Type Emblem */}
-                <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
-                    piano.pianoType === 'grand'
-                      ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                      : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {piano.pianoType === 'grand' ? (
-                    <GrandPianoIcon size={15} />
-                  ) : (
-                    <UprightPianoIcon size={15} />
-                  )}
-                </span>
+                {/* Uploaded Photo Thumbnail or Piano Type Emblem */}
+                {piano.photoUrl ? (
+                  <img
+                    src={piano.photoUrl}
+                    alt=""
+                    loading="lazy"
+                    className="mt-0.5 h-9 w-9 shrink-0 rounded-md border border-[var(--border-hairline)] object-cover"
+                  />
+                ) : (
+                  <span
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                      piano.pianoType === 'grand'
+                        ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                        : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {piano.pianoType === 'grand' ? (
+                      <GrandPianoIcon size={15} />
+                    ) : (
+                      <UprightPianoIcon size={15} />
+                    )}
+                  </span>
+                )}
 
                 <div className="min-w-0 flex-1">
                   {/* Title + Distance */}
@@ -144,29 +157,35 @@ export function PianoList({
                     )}
                   </div>
 
-                  {/* City + Open Status */}
+                  {/* City + Open Status (omit empty hours clutter) */}
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[var(--ink-secondary)]">
                     <span>
                       {piano.city}, {piano.countryCode}
                     </span>
-                    <span className="text-[var(--ink-tertiary)]">·</span>
                     {piano.status === 'removed' ? (
-                      <span className="font-medium text-[var(--status-removed)]">
-                        {t.statusLabel.removed}
-                      </span>
+                      <>
+                        <span className="text-[var(--ink-tertiary)]">·</span>
+                        <span className="font-medium text-[var(--status-removed)]">
+                          {t.statusLabel.removed}
+                        </span>
+                      </>
                     ) : openState.isOpen === true ? (
-                      <span className="font-medium text-[var(--status-active)]">
-                        {t.openNow}
-                        {openState.closesAt ? ` · ${openState.closesAt}` : ''}
-                      </span>
+                      <>
+                        <span className="text-[var(--ink-tertiary)]">·</span>
+                        <span className="font-medium text-[var(--status-active)]">
+                          {t.openNow}
+                          {openState.closesAt ? ` · ${openState.closesAt}` : ''}
+                        </span>
+                      </>
                     ) : openState.isOpen === false ? (
-                      <span className="text-[var(--ink-tertiary)]">
-                        {t.closedNow}
-                        {openState.opensAt ? ` · ${t.opensAt(openState.opensAt)}` : ''}
-                      </span>
-                    ) : (
-                      <span className="text-[var(--ink-tertiary)]">{t.hoursUnknown}</span>
-                    )}
+                      <>
+                        <span className="text-[var(--ink-tertiary)]">·</span>
+                        <span className="text-[var(--ink-tertiary)]">
+                          {t.closedNow}
+                          {openState.opensAt ? ` · ${t.opensAt(openState.opensAt)}` : ''}
+                        </span>
+                      </>
+                    ) : null}
                   </div>
 
                   {/* Last 50 Meters Preview */}
