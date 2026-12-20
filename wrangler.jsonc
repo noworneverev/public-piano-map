@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "public-piano-map-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "68c33de1-8915-4e52-9bca-d92f47c39561",
       "migrations_dir": "migrations"
     }
   ]
