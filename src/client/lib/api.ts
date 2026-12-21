@@ -2,6 +2,7 @@ import { fromCompactBasePiano, type CompactBasePiano } from '../../shared/compac
 import type {
   IssueTag,
   Piano,
+  PianoCheckin,
   PianoEditableFields,
   PianoPhoto,
   PianoRevision,
@@ -287,4 +288,85 @@ export async function uploadPianoPhotoApi(
     photo: { ...data.photo, url: resolveMediaUrl(data.photo.url) ?? data.photo.url },
     piano: data.piano,
   };
+}
+
+export async function fetchPianoCheckins(pianoId: string): Promise<PianoCheckin[]> {
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(pianoId)}/checkins`));
+  if (!res.ok) return [];
+  const data = (await res.json()) as { checkins?: PianoCheckin[] };
+  return data.checkins ?? [];
+}
+
+export async function createCheckinApi(
+  pianoId: string,
+  payload: {
+    piecePlayed?: string | null;
+    note?: string | null;
+    playedAt?: string;
+    displayName?: string;
+  },
+  idToken?: string | null
+): Promise<{ checkin: PianoCheckin; piano: Piano }> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (idToken) headers.Authorization = `Bearer ${idToken}`;
+
+  const res = await fetch(apiUrl(`/api/pianos/${encodeURIComponent(pianoId)}/checkins`), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      ...payload,
+      clientToken: getAnonymousToken(),
+    }),
+  });
+  const data = (await res.json()) as {
+    checkin?: PianoCheckin;
+    piano?: Piano;
+    error?: string;
+  };
+  if (!res.ok || !data.checkin || !data.piano) {
+    throw new Error(data.error ?? 'Check-in failed');
+  }
+  return { checkin: data.checkin, piano: data.piano };
+}
+
+export async function fetchMyCheckinsApi(idToken: string): Promise<PianoCheckin[]> {
+  const res = await fetch(apiUrl('/api/me/checkins'), {
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  if (!res.ok) throw new Error('Failed to load passport');
+  const data = (await res.json()) as { checkins?: PianoCheckin[] };
+  return data.checkins ?? [];
+}
+
+export async function syncLocalCheckinsApi(
+  idToken: string,
+  localItems: PianoCheckin[]
+): Promise<{ mergedCount: number; checkins: PianoCheckin[] }> {
+  const res = await fetch(apiUrl('/api/me/checkins/sync'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      items: localItems.map((c) => ({
+        id: c.id,
+        pianoId: c.pianoId,
+        piecePlayed: c.piecePlayed,
+        note: c.note,
+        playedAt: c.playedAt,
+      })),
+      clientToken: getAnonymousToken(),
+    }),
+  });
+  if (!res.ok) throw new Error('Failed to sync local check-ins');
+  return (await res.json()) as { mergedCount: number; checkins: PianoCheckin[] };
+}
+
+export async function deleteMyCheckinApi(idToken: string, checkinId: string): Promise<void> {
+  const res = await fetch(apiUrl(`/api/me/checkins/${encodeURIComponent(checkinId)}`), {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  if (!res.ok) throw new Error('Failed to remove check-in');
 }

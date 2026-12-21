@@ -148,6 +148,7 @@ export interface SearchFilters {
   allowsEnsemble: boolean; // duet or other instruments
   allowsFilming: boolean;
   includeRemoved: boolean;
+  playedOnly: boolean;
   sortBy: 'relevance' | 'distance' | 'freshness' | 'condition' | 'verified';
   withinBounds: boolean;
 }
@@ -160,6 +161,26 @@ export interface PianoPhoto {
   uploaderName: string;
   sizeBytes: number;
   createdAt: string;
+}
+
+export interface PianoCheckin {
+  id: string;
+  pianoId: string;
+  userUid: string | null;
+  displayName: string;
+  userPhotoUrl: string | null;
+  piecePlayed: string | null;
+  note: string | null;
+  playedAt: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  displayName: string;
+  photoUrl: string | null;
 }
 
 export type Locale = 'zh-TW' | 'en' | 'ja';

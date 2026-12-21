@@ -22,6 +22,28 @@ export interface Translations {
   offlineBanner: string;
   installApp: string;
 
+  // Check-in & Passport
+  passportLabel: string;
+  passportTitle: string;
+  checkInAction: string;
+  checkedInCount: (n: number) => string;
+  checkInDone: string;
+  piecePlayedPlaceholder: string;
+  checkinNotePlaceholder: string;
+  submitCheckin: string;
+  recentCheckinsTitle: string;
+  statPianos: string;
+  statCities: string;
+  statCountries: string;
+  filterPlayedOnly: string;
+  signInGoogle: string;
+  signOut: string;
+  syncedCloud: string;
+  localOnlyHint: string;
+  passportEmptyTitle: string;
+  passportEmptyHint: string;
+  removeCheckin: string;
+
   // Filters
   filterOpenNow: string;
   filterGrand: string;
@@ -180,6 +202,27 @@ const zhTW: Translations = {
   languageLabel: '語言',
   offlineBanner: '離線模式・可搜尋全部鋼琴',
   installApp: '安裝 App 到桌面',
+
+  passportLabel: '足跡',
+  passportTitle: '我的鋼琴足跡',
+  checkInAction: '彈過打卡',
+  checkedInCount: (n) => `已打卡 (${n})`,
+  checkInDone: '已記錄打卡',
+  piecePlayedPlaceholder: '今天彈了什麼曲子？（選填）',
+  checkinNotePlaceholder: '一句心得或琴況備註（選填）',
+  submitCheckin: '確認打卡',
+  recentCheckinsTitle: '近期彈奏紀錄',
+  statPianos: '鋼琴',
+  statCities: '城市',
+  statCountries: '國家',
+  filterPlayedOnly: '只看我彈過的琴',
+  signInGoogle: '使用 Google 登入同步',
+  signOut: '登出',
+  syncedCloud: '已同步至 Google 帳號',
+  localOnlyHint: '目前紀錄暫存於此裝置，登入 Google 即可跨裝置同步。',
+  passportEmptyTitle: '還沒有打卡足跡',
+  passportEmptyHint: '點開任一座公共鋼琴按下「彈過打卡」，即可開始收集你的世界鋼琴地圖。',
+  removeCheckin: '移除紀錄',
 
   filterOpenNow: '開放中',
   filterGrand: '平台琴',
@@ -370,6 +413,27 @@ const en: Translations = {
   offlineBanner: 'Offline · All pianos searchable',
   installApp: 'Install app',
 
+  passportLabel: 'Passport',
+  passportTitle: 'Piano Passport',
+  checkInAction: 'Check in',
+  checkedInCount: (n) => `Played (${n})`,
+  checkInDone: 'Checked in',
+  piecePlayedPlaceholder: 'Piece played? (optional)',
+  checkinNotePlaceholder: 'Quick note (optional)',
+  submitCheckin: 'Save check-in',
+  recentCheckinsTitle: 'Recent plays',
+  statPianos: 'Pianos',
+  statCities: 'Cities',
+  statCountries: 'Countries',
+  filterPlayedOnly: 'Only pianos I played',
+  signInGoogle: 'Sync with Google',
+  signOut: 'Sign out',
+  syncedCloud: 'Synced to Google account',
+  localOnlyHint: 'Saved on this device. Sign in with Google to sync across devices.',
+  passportEmptyTitle: 'No check-ins yet',
+  passportEmptyHint: 'Open any piano and tap Check in to start collecting your global map.',
+  removeCheckin: 'Remove',
+
   filterOpenNow: 'Open now',
   filterGrand: 'Grand',
   filterUpright: 'Upright',
@@ -558,6 +622,27 @@ const ja: Translations = {
   languageLabel: '言語',
   offlineBanner: 'オフライン・全ピアノ検索可能',
   installApp: 'アプリをインストール',
+
+  passportLabel: '足跡',
+  passportTitle: 'マイ・ピアノ足跡',
+  checkInAction: '弾いた記録',
+  checkedInCount: (n) => `記録済み (${n})`,
+  checkInDone: '記録しました',
+  piecePlayedPlaceholder: '弾いた曲名（任意）',
+  checkinNotePlaceholder: 'ひとことメモ（任意）',
+  submitCheckin: '記録する',
+  recentCheckinsTitle: '最近の演奏記録',
+  statPianos: '台数',
+  statCities: '都市',
+  statCountries: '国',
+  filterPlayedOnly: '弾いたピアノのみ表示',
+  signInGoogle: 'Google で同期',
+  signOut: 'ログアウト',
+  syncedCloud: 'Google アカウントに同期済み',
+  localOnlyHint: '現在この端末に保存されています。Google ログインで別端末にも同期できます。',
+  passportEmptyTitle: 'まだ演奏記録がありません',
+  passportEmptyHint: 'ピアノを選んで「弾いた記録」を押すと、あなただけのピアノ巡りマップが作れます。',
+  removeCheckin: '削除',
 
   filterOpenNow: '開放中',
   filterGrand: 'グランド',

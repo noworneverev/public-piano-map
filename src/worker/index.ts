@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import {
+  createCheckinSchema,
   pianoCreateSchema,
   pianoPatchSchema,
   revertPianoSchema,
+  syncCheckinsSchema,
   verifyPianoSchema,
 } from '../shared/schemas';
-import type { Piano, PianoEditableFields } from '../shared/types';
+import type { Piano, PianoCheckin, PianoEditableFields } from '../shared/types';
 import {
   bumpDatasetVersion,
   checkRateLimit,
@@ -25,15 +27,24 @@ import {
   type PianoRow,
   type RevisionRow,
 } from './db';
+import { verifyFirebaseIdToken, type VerifiedFirebaseUser } from './firebaseAuth';
 
 type Bindings = {
   DB: D1Database;
   ASSETS?: Fetcher;
+  FIREBASE_PROJECT_ID?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
 
-app.use('/api/*', cors());
+app.use(
+  '/api/*',
+  cors({
+    origin: '*',
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'If-None-Match'],
+  })
+);
 
 // Ensure D1 schema exists before API operations
 app.use('/api/*', async (c, next) => {
@@ -921,6 +932,299 @@ app.get('/api/photos/:photoId', async (c) => {
       'Access-Control-Allow-Origin': '*',
     },
   });
+});
+
+async function getOptionalAuthUser(c: {
+  req: { header: (name: string) => string | undefined };
+  env: Bindings;
+}): Promise<VerifiedFirebaseUser | null> {
+  const auth = c.req.header('authorization');
+  if (!auth || !auth.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  if (!token) return null;
+  const projectId = c.env.FIREBASE_PROJECT_ID || 'public-piano-map';
+  return verifyFirebaseIdToken(token, projectId);
+}
+
+async function upsertUser(db: D1Database, user: VerifiedFirebaseUser): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO users (uid, email, display_name, photo_url, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET
+         email = excluded.email,
+         display_name = excluded.display_name,
+         photo_url = excluded.photo_url,
+         updated_at = excluded.updated_at`
+    )
+    .bind(user.uid, user.email, user.displayName, user.photoUrl, now, now)
+    .run();
+}
+
+interface CheckinRow {
+  id: string;
+  piano_id: string;
+  user_uid: string | null;
+  display_name: string;
+  user_photo_url: string | null;
+  piece_played: string | null;
+  note: string | null;
+  played_at: string;
+  created_at: string;
+}
+
+function rowToCheckin(r: CheckinRow): PianoCheckin {
+  return {
+    id: r.id,
+    pianoId: r.piano_id,
+    userUid: r.user_uid,
+    displayName: r.display_name,
+    userPhotoUrl: r.user_photo_url,
+    piecePlayed: r.piece_played,
+    note: r.note,
+    playedAt: r.played_at,
+    createdAt: r.created_at,
+    synced: true,
+  };
+}
+
+// List public recent check-ins for a piano
+app.get('/api/pianos/:id/checkins', async (c) => {
+  const id = c.req.param('id');
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, piano_id, user_uid, display_name, user_photo_url, piece_played, note, played_at, created_at FROM piano_checkins WHERE piano_id = ? ORDER BY played_at DESC LIMIT 20'
+  )
+    .bind(id)
+    .all<CheckinRow>();
+
+  return c.json({
+    checkins: (results ?? []).map(rowToCheckin),
+  });
+});
+
+// Check in at a piano (works BOTH logged in via Firebase Google Auth AND logged out!)
+// Automatically refreshes the piano's last_verified_at & verified_count!
+app.post('/api/pianos/:id/checkins', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({}));
+  const parsed = createCheckinSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid check-in payload', details: parsed.error.flatten() }, 400);
+  }
+
+  const input = parsed.data;
+  const authUser = await getOptionalAuthUser(c);
+  const actorHash = await getActorHash(c, authUser?.uid ?? input.clientToken);
+  const limit = await checkRateLimit(c.env.DB, `checkin:${actorHash}`, 30, 3600);
+  if (!limit.allowed) {
+    return c.json({ error: 'Too many check-ins in a short time. Please wait a moment.' }, 429);
+  }
+
+  const current = await resolvePianoForWrite(c.env.DB, c.req.url, c.env.ASSETS, id);
+  if (!current) {
+    return c.json({ error: 'Piano not found' }, 404);
+  }
+
+  if (authUser) {
+    await upsertUser(c.env.DB, authUser);
+  }
+
+  const now = new Date().toISOString();
+  const playedAt = input.playedAt ?? now;
+  const checkinId = `ck-${crypto.randomUUID().slice(0, 12)}`;
+  const displayName = authUser?.displayName || input.displayName?.trim() || 'Pianist';
+  const userPhotoUrl = authUser?.photoUrl ?? null;
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO piano_checkins (
+        id, piano_id, user_uid, actor_hash, display_name, user_photo_url,
+        piece_played, note, played_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      checkinId,
+      id,
+      authUser?.uid ?? null,
+      actorHash,
+      displayName,
+      userPhotoUrl,
+      input.piecePlayed || null,
+      input.note || null,
+      playedAt,
+      now
+    ),
+    c.env.DB.prepare(
+      `UPDATE pianos SET
+        verified_count = verified_count + 1,
+        last_verified_at = ?,
+        updated_at = ?
+       WHERE id = ?`
+    ).bind(now, now, id),
+  ]);
+
+  const datasetVersion = await bumpDatasetVersion(c.env.DB);
+  const updatedRow = await c.env.DB.prepare('SELECT * FROM pianos WHERE id = ?')
+    .bind(id)
+    .first<PianoRow>();
+
+  return c.json(
+    {
+      checkin: {
+        id: checkinId,
+        pianoId: id,
+        userUid: authUser?.uid ?? null,
+        displayName,
+        userPhotoUrl,
+        piecePlayed: input.piecePlayed || null,
+        note: input.note || null,
+        playedAt,
+        createdAt: now,
+        synced: true,
+      },
+      piano: updatedRow ? rowToPiano(updatedRow) : current,
+      datasetVersion,
+    },
+    201
+  );
+});
+
+// Get authenticated user's complete cross-device Piano Passport
+app.get('/api/me/checkins', async (c) => {
+  const authUser = await getOptionalAuthUser(c);
+  if (!authUser) {
+    return c.json({ error: 'Authentication required' }, 401);
+  }
+
+  await upsertUser(c.env.DB, authUser);
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, piano_id, user_uid, display_name, user_photo_url, piece_played, note, played_at, created_at FROM piano_checkins WHERE user_uid = ? ORDER BY played_at DESC LIMIT 500'
+  )
+    .bind(authUser.uid)
+    .all<CheckinRow>();
+
+  return c.json({
+    user: authUser,
+    checkins: (results ?? []).map(rowToCheckin),
+  });
+});
+
+// Merge pre-login local check-ins into user's cloud Passport upon Google Sign-In
+app.post('/api/me/checkins/sync', async (c) => {
+  const authUser = await getOptionalAuthUser(c);
+  if (!authUser) {
+    return c.json({ error: 'Authentication required' }, 401);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = syncCheckinsSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid sync payload' }, 400);
+  }
+
+  await upsertUser(c.env.DB, authUser);
+  const actorHash = await getActorHash(c, authUser.uid);
+  const anonActorHash = parsed.data.clientToken
+    ? await getActorHash(c, parsed.data.clientToken)
+    : null;
+  const now = new Date().toISOString();
+
+  const existingRes = await c.env.DB.prepare(
+    'SELECT piano_id, played_at FROM piano_checkins WHERE user_uid = ?'
+  )
+    .bind(authUser.uid)
+    .all<{ piano_id: string; played_at: string }>();
+
+  const existingKeys = new Set(
+    (existingRes.results ?? []).map((r) => `${r.piano_id}|${r.played_at.slice(0, 10)}`)
+  );
+
+  const claimableIds = new Set<string>();
+  if (anonActorHash) {
+    const anonRes = await c.env.DB.prepare(
+      'SELECT id FROM piano_checkins WHERE user_uid IS NULL AND actor_hash = ?'
+    )
+      .bind(anonActorHash)
+      .all<{ id: string }>();
+    for (const r of anonRes.results ?? []) claimableIds.add(r.id);
+  }
+
+  const ops: D1PreparedStatement[] = [];
+  for (const item of parsed.data.items) {
+    const dedupeKey = `${item.pianoId}|${item.playedAt.slice(0, 10)}`;
+    if (existingKeys.has(dedupeKey)) continue;
+    existingKeys.add(dedupeKey);
+
+    if (item.id && claimableIds.has(item.id)) {
+      ops.push(
+        c.env.DB.prepare(
+          `UPDATE piano_checkins
+           SET user_uid = ?, actor_hash = ?, display_name = ?, user_photo_url = ?
+           WHERE id = ? AND user_uid IS NULL AND piano_id = ?`
+        ).bind(
+          authUser.uid,
+          actorHash,
+          authUser.displayName,
+          authUser.photoUrl,
+          item.id,
+          item.pianoId
+        )
+      );
+    } else {
+      ops.push(
+        c.env.DB.prepare(
+          `INSERT INTO piano_checkins (
+            id, piano_id, user_uid, actor_hash, display_name, user_photo_url,
+            piece_played, note, played_at, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          `ck-${crypto.randomUUID().slice(0, 12)}`,
+          item.pianoId,
+          authUser.uid,
+          actorHash,
+          authUser.displayName,
+          authUser.photoUrl,
+          item.piecePlayed || null,
+          item.note || null,
+          item.playedAt,
+          now
+        )
+      );
+    }
+  }
+
+  if (ops.length > 0) {
+    // Batch statements in chunks of 40 for D1 limits
+    for (let i = 0; i < ops.length; i += 40) {
+      await c.env.DB.batch(ops.slice(i, i + 40));
+    }
+  }
+
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, piano_id, user_uid, display_name, user_photo_url, piece_played, note, played_at, created_at FROM piano_checkins WHERE user_uid = ? ORDER BY played_at DESC LIMIT 500'
+  )
+    .bind(authUser.uid)
+    .all<CheckinRow>();
+
+  return c.json({
+    mergedCount: ops.length,
+    checkins: (results ?? []).map(rowToCheckin),
+  });
+});
+
+// Delete one of the authenticated user's own check-ins
+app.delete('/api/me/checkins/:checkinId', async (c) => {
+  const authUser = await getOptionalAuthUser(c);
+  if (!authUser) {
+    return c.json({ error: 'Authentication required' }, 401);
+  }
+
+  const checkinId = c.req.param('checkinId');
+  await c.env.DB.prepare('DELETE FROM piano_checkins WHERE id = ? AND user_uid = ?')
+    .bind(checkinId, authUser.uid)
+    .run();
+
+  return c.json({ ok: true });
 });
 
 // Lightweight free reverse geocoding proxy for "+ Add Piano" pin drop

@@ -224,6 +224,10 @@ body,
   border-color: #ffffff;
 }
 
+.piano-marker.is-played .piano-marker-badge {
+  box-shadow: 0 0 0 2.5px #d49b27, 0 4px 12px rgba(23, 22, 20, 0.28);
+}
+
 .piano-marker.is-stale .piano-marker-badge {
   opacity: 0.72;
   border-style: dashed;

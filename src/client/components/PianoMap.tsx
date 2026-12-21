@@ -19,6 +19,7 @@ interface PianoMapProps {
   theme: ThemeMode;
   selectedId: string | null;
   hoveredId: string | null;
+  playedIds: Set<string>;
   userLocation: { lat: number; lng: number } | null;
   cameraCommand: MapCameraCommand | null;
   addMode: boolean;
@@ -59,6 +60,7 @@ export function PianoMap({
   theme,
   selectedId,
   hoveredId,
+  playedIds,
   userLocation,
   cameraCommand,
   addMode,
@@ -385,9 +387,18 @@ export function PianoMap({
         el.classList.toggle('is-upright', piano.pianoType !== 'grand');
         el.classList.toggle('is-selected', isSelected);
         el.classList.toggle('is-hovered', isHovered);
+        el.classList.toggle('is-played', playedIds.has(piano.id));
         el.classList.toggle('is-stale', isStale);
         el.classList.toggle('is-removed', piano.status === 'removed');
-        el.style.zIndex = isSelected ? '30' : isHovered ? '20' : piano.pianoType === 'grand' ? '6' : '3';
+        el.style.zIndex = isSelected
+          ? '30'
+          : isHovered
+            ? '20'
+            : playedIds.has(piano.id)
+              ? '10'
+              : piano.pianoType === 'grand'
+                ? '6'
+                : '3';
 
         const dot = el.querySelector('.piano-marker-dot') as HTMLElement | null;
         if (dot) {
@@ -403,7 +414,7 @@ export function PianoMap({
         markersRef.current.delete(key);
       }
     }
-  }, [clusterIndex, mapReady, renderTick, pianoById, selectedId, hoveredId]);
+  }, [clusterIndex, mapReady, renderTick, pianoById, selectedId, hoveredId, playedIds]);
 
   const handleZoom = (delta: number) => {
     const map = mapRef.current;

@@ -237,6 +237,7 @@ export function filterAndRankPianos(
     bounds?: MapBoundsBox | null;
     userLocation?: { lat: number; lng: number } | null;
     mapCenter?: { lat: number; lng: number } | null;
+    playedIds?: Set<string>;
     now?: Date;
   } = {}
 ): ScoredPiano[] {
@@ -244,12 +245,16 @@ export function filterAndRankPianos(
   const refPoint = options.userLocation ?? options.mapCenter ?? null;
   const trimmedQuery = filters.query.trim();
   const hasQuery = trimmedQuery.length > 0;
-  // When user actively types a search query, search across ALL 9,300+ pianos worldwide
-  const applyBounds = filters.withinBounds && !hasQuery && Boolean(options.bounds);
+  // When user actively searches or views their personal played map, search globally
+  const applyBounds =
+    filters.withinBounds && !hasQuery && !filters.playedOnly && Boolean(options.bounds);
   const results: ScoredPiano[] = [];
 
   for (const piano of pianos) {
-    if (!filters.includeRemoved && piano.status === 'removed') continue;
+    if (filters.playedOnly && (!options.playedIds || !options.playedIds.has(piano.id))) {
+      continue;
+    }
+    if (!filters.includeRemoved && !filters.playedOnly && piano.status === 'removed') continue;
 
     if (filters.pianoTypes.length > 0 && !filters.pianoTypes.includes(piano.pianoType)) {
       continue;

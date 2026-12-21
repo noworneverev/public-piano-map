@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { computeOpenState, getDaysSince } from '../../shared/hours';
-import type { IssueTag, Piano, PianoPhoto, PianoRevision, PianoStatus } from '../../shared/types';
+import type {
+  AuthUser,
+  IssueTag,
+  Piano,
+  PianoCheckin,
+  PianoPhoto,
+  PianoRevision,
+  PianoStatus,
+} from '../../shared/types';
 import {
+  fetchPianoCheckins,
   fetchPianoPhotos,
   fetchPianoRevisions,
   getSavedNickname,
@@ -21,6 +30,7 @@ import {
   EditIcon,
   ExternalLinkIcon,
   FlagIcon,
+  GoogleMark,
   GrandPianoIcon,
   HistoryIcon,
   LinkIcon,
@@ -31,6 +41,10 @@ import {
 interface PianoDetailProps {
   t: Translations;
   piano: Piano;
+  user: AuthUser | null;
+  myCheckinCount: number;
+  onCheckIn: (pianoId: string, opts: { piecePlayed?: string; note?: string }) => Promise<PianoCheckin>;
+  onSignInGoogle: () => void;
   onBack: () => void;
   onEdit: () => void;
   onPianoUpdated: (updated: Piano) => void;
@@ -49,6 +63,10 @@ const ALL_ISSUES: IssueTag[] = [
 export function PianoDetail({
   t,
   piano,
+  user,
+  myCheckinCount,
+  onCheckIn,
+  onSignInGoogle,
   onBack,
   onEdit,
   onPianoUpdated,
@@ -56,7 +74,11 @@ export function PianoDetail({
 }: PianoDetailProps) {
   const [tab, setTab] = useState<'overview' | 'history'>('overview');
   const [verifying, setVerifying] = useState(false);
-  const [justVerified, setJustVerified] = useState(false);
+  const [showCheckinTray, setShowCheckinTray] = useState(false);
+  const [piecePlayed, setPiecePlayed] = useState('');
+  const [checkinNote, setCheckinNote] = useState('');
+  const [submittingCheckin, setSubmittingCheckin] = useState(false);
+  const [recentCheckins, setRecentCheckins] = useState<PianoCheckin[]>([]);
   const [showReport, setShowReport] = useState(false);
   const [reportStatus, setReportStatus] = useState<PianoStatus>(piano.status);
   const [reportRating, setReportRating] = useState<number>(piano.conditionRating ?? 4);
@@ -76,7 +98,9 @@ export function PianoDetail({
 
   useEffect(() => {
     setTab('overview');
-    setJustVerified(false);
+    setShowCheckinTray(false);
+    setPiecePlayed('');
+    setCheckinNote('');
     setShowReport(false);
     setReportStatus(piano.status);
     setReportRating(piano.conditionRating ?? 4);
@@ -87,6 +111,9 @@ export function PianoDetail({
     let active = true;
     fetchPianoPhotos(piano.id).then((list) => {
       if (active) setPhotos(list);
+    });
+    fetchPianoCheckins(piano.id).then((list) => {
+      if (active) setRecentCheckins(list);
     });
     return () => {
       active = false;
@@ -131,21 +158,24 @@ export function PianoDetail({
     }
   };
 
-  const handleQuickVerify = async () => {
-    if (verifying) return;
-    setVerifying(true);
+  const handleSubmitCheckin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submittingCheckin) return;
+    setSubmittingCheckin(true);
     try {
-      const updated = await verifyPianoApi(piano.id, {
-        status: piano.status === 'removed' ? 'active' : piano.status,
-        editorName: getSavedNickname() || undefined,
+      const saved = await onCheckIn(piano.id, {
+        piecePlayed: piecePlayed.trim() || undefined,
+        note: checkinNote.trim() || undefined,
       });
-      onPianoUpdated(updated);
-      setJustVerified(true);
-      onToast(t.verifiedThanks);
+      setRecentCheckins((prev) => [saved, ...prev]);
+      setShowCheckinTray(false);
+      setPiecePlayed('');
+      setCheckinNote('');
+      onToast(t.checkInDone);
     } catch (err) {
       onToast((err as Error).message);
     } finally {
-      setVerifying(false);
+      setSubmittingCheckin(false);
     }
   };
 
@@ -405,20 +435,24 @@ export function PianoDetail({
           <span className="tabular-nums">{t.verifiedCount(piano.verifiedCount)}</span>
         </div>
 
-        {/* Clean Action Strip */}
+        {/* Clean Action Strip: Check-in, Photo, Edit, Report */}
         <div className="mt-3.5 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={verifying}
-            onClick={handleQuickVerify}
+            onClick={() => {
+              setShowCheckinTray((v) => !v);
+              setShowReport(false);
+            }}
             className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition ${
-              justVerified
-                ? 'border-[var(--status-active)] bg-[var(--status-active-soft)] text-[var(--status-active)]'
+              myCheckinCount > 0
+                ? 'border-[var(--status-active)] bg-[var(--status-active-soft)] text-[var(--status-active)] hover:opacity-90'
                 : 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:opacity-90'
             }`}
           >
             <CheckCircleIcon size={15} />
-            <span>{justVerified ? t.verifiedThanks : t.verifyPlayable}</span>
+            <span>
+              {myCheckinCount > 0 ? t.checkedInCount(myCheckinCount) : t.checkInAction}
+            </span>
           </button>
 
           <button
@@ -442,7 +476,10 @@ export function PianoDetail({
 
           <button
             type="button"
-            onClick={() => setShowReport((v) => !v)}
+            onClick={() => {
+              setShowReport((v) => !v);
+              setShowCheckinTray(false);
+            }}
             title={t.reportStatus}
             aria-label={t.reportStatus}
             className={`flex h-9 w-9 items-center justify-center rounded-md border transition ${
@@ -454,6 +491,61 @@ export function PianoDetail({
             <FlagIcon size={14} />
           </button>
         </div>
+
+        {/* Lightweight Inline Check-In Tray (Zero login required, optional Google sync) */}
+        {showCheckinTray && (
+          <form
+            onSubmit={handleSubmitCheckin}
+            className="mt-3 space-y-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-[12.5px]"
+          >
+            <input
+              type="text"
+              value={piecePlayed}
+              onChange={(e) => setPiecePlayed(e.target.value)}
+              placeholder={t.piecePlayedPlaceholder}
+              className="editor-input"
+            />
+            <input
+              type="text"
+              value={checkinNote}
+              onChange={(e) => setCheckinNote(e.target.value)}
+              placeholder={t.checkinNotePlaceholder}
+              className="editor-input"
+            />
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={onSignInGoogle}
+                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                >
+                  <GoogleMark size={13} />
+                  <span>{t.signInGoogle}</span>
+                </button>
+              ) : (
+                <span className="truncate text-[11px] text-[var(--ink-tertiary)]">
+                  {user.displayName}
+                </span>
+              )}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCheckinTray(false)}
+                  className="rounded px-2.5 py-1 text-[12px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingCheckin}
+                  className="rounded bg-[var(--accent)] px-3 py-1 text-[12px] font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                >
+                  {submittingCheckin ? t.saving : t.submitCheckin}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
 
         {/* Inline Quick Condition Report */}
         {showReport && (
@@ -808,6 +900,40 @@ export function PianoDetail({
               )}
             </div>
           </section>
+
+          {/* Subtle Recent Community Play Log (only shown when real check-ins exist) */}
+          {recentCheckins.length > 0 && (
+            <section className="px-4 py-3.5">
+              <div className="text-[10.5px] font-semibold tracking-[0.07em] text-[var(--ink-tertiary)] uppercase">
+                {t.recentCheckinsTitle}
+              </div>
+              <ul className="mt-2 space-y-2">
+                {recentCheckins.slice(0, 6).map((ck) => (
+                  <li
+                    key={ck.id}
+                    className="rounded-md bg-[var(--bg-subtle)]/75 px-3 py-2 text-[12px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium text-[var(--ink-primary)]">
+                        {ck.displayName}
+                      </span>
+                      <span className="font-mono-tabular shrink-0 text-[10.5px] text-[var(--ink-tertiary)]">
+                        {new Date(ck.playedAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {ck.piecePlayed && (
+                      <div className="font-editorial mt-0.5 text-[12.5px] italic text-[var(--ink-primary)]">
+                        ♪ {ck.piecePlayed}
+                      </div>
+                    )}
+                    {ck.note && (
+                      <p className="mt-0.5 text-[11.5px] text-[var(--ink-secondary)]">{ck.note}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       ) : (
         /* Revision History & 1-Click Restore */

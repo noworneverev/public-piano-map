@@ -5,15 +5,18 @@ import {
   DownloadIcon,
   GitHubIcon,
   MoonIcon,
+  PassportIcon,
   PlusIcon,
   SunIcon,
 } from './components/Icons';
+import { PassportView } from './components/PassportView';
 import { PianoDetail } from './components/PianoDetail';
 import { PianoEditor } from './components/PianoEditor';
 import { PianoList } from './components/PianoList';
 import { PianoMap, type MapCameraCommand } from './components/PianoMap';
 import { SearchBar } from './components/SearchBar';
 import { apiUrl, fetchAllPianos } from './lib/api';
+import { usePassport } from './lib/checkins';
 import { DICTIONARIES, detectInitialLocale } from './lib/i18n';
 import { usePwaStatus } from './lib/pwa';
 import {
@@ -32,6 +35,7 @@ const DEFAULT_FILTERS: SearchFilters = {
   goodConditionOnly: false,
   allowsEnsemble: false,
   allowsFilming: false,
+  playedOnly: false,
   includeRemoved: false,
   sortBy: 'relevance',
   withinBounds: true,
@@ -97,7 +101,7 @@ export function App() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [drawerMode, setDrawerMode] = useState<'browse' | 'edit' | 'create'>('browse');
+  const [drawerMode, setDrawerMode] = useState<'browse' | 'edit' | 'create' | 'passport'>('browse');
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileDetent, setMobileDetent] = useState<'peek' | 'half' | 'full'>('peek');
   const [sheetDragHeight, setSheetDragHeight] = useState<number | null>(null);
@@ -128,6 +132,22 @@ export function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
+
+  const handlePianoUpdated = useCallback((updated: Piano) => {
+    setPianos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  }, []);
+
+  const passport = usePassport(handlePianoUpdated);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    try {
+      await passport.signInWithGoogle();
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+      showToast((err as Error)?.message || 'Sign-in failed');
+    }
+  }, [passport.signInWithGoogle, showToast]);
 
   // Apply theme attribute to document root
   useEffect(() => {
@@ -171,9 +191,15 @@ export function App() {
     };
   }, []);
 
+  const pianoById = useMemo(() => {
+    const map = new Map<string, Piano>();
+    for (const p of pianos) map.set(p.id, p);
+    return map;
+  }, [pianos]);
+
   const selectedPiano = useMemo(
-    () => pianos.find((p) => p.id === selectedId) ?? null,
-    [pianos, selectedId]
+    () => (selectedId ? pianoById.get(selectedId) ?? null : null),
+    [pianoById, selectedId]
   );
 
   // Quick matches ignoring map bounds (for dropdown search anywhere in the world)
@@ -182,9 +208,9 @@ export function App() {
       filterAndRankPianos(
         pianos,
         { ...filters, withinBounds: false },
-        { userLocation, mapCenter }
+        { userLocation, mapCenter, playedIds: passport.playedPianoIds }
       ),
-    [pianos, filters, userLocation, mapCenter]
+    [pianos, filters, userLocation, mapCenter, passport.playedPianoIds]
   );
 
   // Displayed list & map filtered set
@@ -194,8 +220,9 @@ export function App() {
         bounds,
         userLocation,
         mapCenter,
+        playedIds: passport.playedPianoIds,
       }),
-    [pianos, filters, bounds, userLocation, mapCenter]
+    [pianos, filters, bounds, userLocation, mapCenter, passport.playedPianoIds]
   );
 
   // Map pins always reflect attribute/query filters (not clipped to previous bounds when panning)
@@ -316,9 +343,14 @@ export function App() {
     showToast(drawerMode === 'create' ? saved.name : t.saveChanges);
   };
 
-  const handlePianoUpdated = (updated: Piano) => {
-    setPianos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-  };
+  const handleOpenPassport = useCallback(() => {
+    setSelectedId(null);
+    setEditCoords(null);
+    setDrawerMode('passport');
+    setDesktopOpen(true);
+    setMobileDetent('half');
+    syncUrl(null);
+  }, [syncUrl]);
 
   const handleResetToWorld = () => {
     setSelectedId(null);
@@ -359,11 +391,43 @@ export function App() {
       );
     }
 
+    if (drawerMode === 'passport') {
+      return (
+        <PassportView
+          t={t}
+          user={passport.user}
+          signingIn={passport.signingIn}
+          checkins={passport.checkins}
+          pianoById={pianoById}
+          playedOnly={filters.playedOnly}
+          onTogglePlayedOnly={() =>
+            setFilters((f) => ({
+              ...f,
+              playedOnly: !f.playedOnly,
+              withinBounds: !f.playedOnly ? false : f.withinBounds,
+            }))
+          }
+          onSignInGoogle={handleGoogleSignIn}
+          onSignOut={passport.signOut}
+          onSelectPiano={handleSelectPiano}
+          onDeleteCheckin={passport.deleteCheckin}
+          onBack={() => setDrawerMode('browse')}
+        />
+      );
+    }
+
     if (selectedPiano) {
+      const myCheckinCount = passport.checkins.filter(
+        (c) => c.pianoId === selectedPiano.id
+      ).length;
       return (
         <PianoDetail
           t={t}
           piano={selectedPiano}
+          user={passport.user}
+          myCheckinCount={myCheckinCount}
+          onCheckIn={passport.checkInAtPiano}
+          onSignInGoogle={handleGoogleSignIn}
           onBack={handleBackToList}
           onEdit={handleStartEdit}
           onPianoUpdated={handlePianoUpdated}
@@ -480,6 +544,7 @@ export function App() {
         theme={theme}
         selectedId={selectedId}
         hoveredId={hoveredId}
+        playedIds={passport.playedPianoIds}
         userLocation={userLocation}
         cameraCommand={cameraCommand}
         addMode={drawerMode === 'create'}
@@ -515,6 +580,9 @@ export function App() {
           onInstallPwa={() => {
             promptInstall();
           }}
+          playedCount={passport.playedPianoIds.size}
+          user={passport.user}
+          onOpenPassport={handleOpenPassport}
         />
 
         {/* Desktop / Tablet Top-Right Minimal Instrument Controls */}
@@ -576,6 +644,47 @@ export function App() {
           >
             <GitHubIcon size={15} />
           </a>
+
+          {/* Piano Passport & Google Sync */}
+          <button
+            type="button"
+            onClick={() => {
+              if (drawerMode === 'passport' && desktopOpen) {
+                setDrawerMode('browse');
+              } else {
+                handleOpenPassport();
+              }
+            }}
+            title={t.passportTitle}
+            className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium shadow-[var(--shadow-control)] transition ${
+              drawerMode === 'passport'
+                ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            {passport.user?.photoUrl ? (
+              <img
+                src={passport.user.photoUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-5 w-5 rounded-full object-cover"
+              />
+            ) : (
+              <PassportIcon size={15} />
+            )}
+            <span>{t.passportLabel}</span>
+            {passport.playedPianoIds.size > 0 && (
+              <span
+                className={`font-mono-tabular rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${
+                  drawerMode === 'passport'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                }`}
+              >
+                {passport.playedPianoIds.size}
+              </span>
+            )}
+          </button>
 
           {/* Primary "+ Add Piano" Button */}
           <button
@@ -729,17 +838,50 @@ export function App() {
           className="flex h-[60px] shrink-0 cursor-grab touch-none flex-col items-center justify-center border-b border-[var(--border-hairline)] px-4 select-none active:cursor-grabbing"
         >
           <span className="mb-1.5 h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-          <div className="flex w-full items-center justify-between text-[12.5px]">
-            <span className="font-mono-tabular truncate pr-2 font-medium text-[var(--ink-primary)]">
-              {selectedPiano
-                ? selectedPiano.name
-                : filters.withinBounds
-                  ? t.pianosInView(filteredResults.length)
-                  : `${filteredResults.length.toLocaleString()} · ${t.brand}`}
+          <div className="flex w-full items-center justify-between gap-2 text-[12.5px]">
+            <span className="font-mono-tabular truncate font-medium text-[var(--ink-primary)]">
+              {drawerMode === 'passport'
+                ? t.passportTitle
+                : selectedPiano
+                  ? selectedPiano.name
+                  : filters.withinBounds
+                    ? t.pianosInView(filteredResults.length)
+                    : `${filteredResults.length.toLocaleString()} · ${t.brand}`}
             </span>
-            <span className="shrink-0 text-[11.5px] text-[var(--ink-tertiary)]">
-              {mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              {drawerMode !== 'passport' && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenPassport();
+                  }}
+                  aria-label={t.passportTitle}
+                  className="flex h-7 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 text-[11px] font-medium text-[var(--ink-primary)]"
+                >
+                  {passport.user?.photoUrl ? (
+                    <img
+                      src={passport.user.photoUrl}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="h-4 w-4 rounded-full object-cover"
+                    />
+                  ) : (
+                    <PassportIcon size={12.5} className="text-[var(--accent)]" />
+                  )}
+                  <span>{t.passportLabel}</span>
+                  {passport.playedPianoIds.size > 0 && (
+                    <span className="font-mono-tabular text-[10.5px] text-[var(--ink-secondary)]">
+                      {passport.playedPianoIds.size}
+                    </span>
+                  )}
+                </button>
+              )}
+              <span className="text-[11.5px] text-[var(--ink-tertiary)]">
+                {mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
+              </span>
+            </div>
           </div>
         </div>
 

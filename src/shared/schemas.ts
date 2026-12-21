@@ -146,3 +146,26 @@ export const revertPianoSchema = z.object({
   summary: z.string().trim().max(200).optional(),
   clientToken: z.string().trim().min(8).max(80).optional(),
 });
+
+export const createCheckinSchema = z.object({
+  piecePlayed: z.string().trim().max(120).nullable().optional().default(null),
+  note: z.string().trim().max(240).nullable().optional().default(null),
+  playedAt: z.string().datetime().optional(),
+  displayName: z.string().trim().max(40).optional(),
+  clientToken: z.string().trim().min(8).max(80).optional(),
+});
+
+export const syncCheckinsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().trim().max(64).optional(),
+        pianoId: z.string().trim().min(2).max(80),
+        piecePlayed: z.string().trim().max(120).nullable().optional().default(null),
+        note: z.string().trim().max(240).nullable().optional().default(null),
+        playedAt: z.string().datetime(),
+      })
+    )
+    .max(200),
+  clientToken: z.string().trim().min(8).max(80).optional(),
+});

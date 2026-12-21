@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { computeOpenState } from '../../shared/hours';
-import type { Locale, Piano, PianoType, SearchFilters } from '../../shared/types';
+import type { AuthUser, Locale, Piano, PianoType, SearchFilters } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import {
   searchWorldwidePlaces,
@@ -11,6 +11,7 @@ import {
   CloseIcon,
   GitHubIcon,
   GrandPianoIcon,
+  PassportIcon,
   PianoKeysMark,
   PinPointIcon,
   SearchIcon,
@@ -32,6 +33,9 @@ interface SearchBarProps {
   mobileTopActions?: React.ReactNode;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
+  playedCount?: number;
+  user?: AuthUser | null;
+  onOpenPassport?: () => void;
 }
 
 export function SearchBar({
@@ -48,6 +52,9 @@ export function SearchBar({
   mobileTopActions,
   canInstallPwa,
   onInstallPwa,
+  playedCount = 0,
+  user,
+  onOpenPassport,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -131,6 +138,7 @@ export function SearchBar({
   };
 
   const extraFilterCount = [
+    filters.playedOnly,
     filters.verifiedRecentOnly,
     filters.goodConditionOnly,
     filters.allowsEnsemble,
@@ -144,6 +152,7 @@ export function SearchBar({
     filters.pianoTypes.length > 0 ||
     filters.indoorOnly ||
     filters.freeAccessOnly ||
+    filters.playedOnly ||
     filters.verifiedRecentOnly ||
     extraFilterCount > 0;
 
@@ -418,6 +427,19 @@ export function SearchBar({
             </div>
 
             <div className="space-y-2 text-[13px]">
+              {(playedCount > 0 || filters.playedOnly) && (
+                <ToggleRow
+                  label={t.filterPlayedOnly}
+                  checked={filters.playedOnly}
+                  onChange={(v) =>
+                    onChangeFilters({
+                      ...filters,
+                      playedOnly: v,
+                      withinBounds: v ? false : filters.withinBounds,
+                    })
+                  }
+                />
+              )}
               <ToggleRow
                 label={t.filterVerified}
                 checked={filters.verifiedRecentOnly}
@@ -477,8 +499,35 @@ export function SearchBar({
               </select>
             </div>
 
-            {/* Mobile Language Switcher */}
+            {/* Mobile Passport, Language & Links */}
             <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 sm:hidden">
+              {onOpenPassport && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMore(false);
+                    onOpenPassport();
+                  }}
+                  className="mb-2.5 flex w-full items-center justify-between rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-2 text-[12.5px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+                >
+                  <span className="flex items-center gap-2">
+                    {user?.photoUrl ? (
+                      <img
+                        src={user.photoUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-5 w-5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <PassportIcon size={15} className="text-[var(--accent)]" />
+                    )}
+                    <span>{t.passportTitle}</span>
+                  </span>
+                  <span className="font-mono-tabular rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
+                    {playedCount}
+                  </span>
+                </button>
+              )}
               <div className="mb-1.5 text-[11px] font-medium text-[var(--ink-tertiary)]">
                 {t.languageLabel}
               </div>

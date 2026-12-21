@@ -354,3 +354,50 @@ export function GitHubIcon({ size = 15, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function PassportIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12" cy="10.5" r="3" stroke="currentColor" strokeWidth="1.45" />
+      <path d="M8.5 16.5H15.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function GoogleMark({ size = 15, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        fill="#4285F4"
+        d="M21.8 12.23c0-.72-.06-1.41-.18-2.08H12v3.94h5.49a4.7 4.7 0 0 1-2.04 3.08v2.56h3.3c1.93-1.78 3.05-4.4 3.05-7.5Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.76 0 5.07-.91 6.76-2.47l-3.3-2.56c-.91.61-2.08.97-3.46.97-2.66 0-4.91-1.8-5.72-4.21H2.87v2.64A10.22 10.22 0 0 0 12 22Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M6.28 13.73a6.13 6.13 0 0 1 0-3.46V7.63H2.87a10.22 10.22 0 0 0 0 8.74l3.41-2.64Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.99 14.76 2 12 2A10.22 10.22 0 0 0 2.87 7.63l3.41 2.64C7.09 7.86 9.34 6.06 12 6.06Z"
+      />
+    </svg>
+  );
+}
+
+export function TrashIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        d="M5 7H19M9.5 7V4.8A.8.8 0 0 1 10.3 4H13.7A.8.8 0 0 1 14.5 4.8V7M7.5 7L8.3 19A1.5 1.5 0 0 0 9.8 20.4H14.2A1.5 1.5 0 0 0 15.7 19L16.5 7"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

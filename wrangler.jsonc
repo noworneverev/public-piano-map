@@ -3,6 +3,9 @@
   "name": "map",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-04-01",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "public-piano-map"
+  },
   "observability": {
     "enabled": true,
     "traces": {
