@@ -12,6 +12,7 @@ interface PianoListProps {
   totalWorldwide: number;
   selectedId: string | null;
   hoveredId: string | null;
+  playedIds?: Set<string>;
   onSelect: (piano: Piano) => void;
   onHover: (id: string | null) => void;
   onStartAdd: () => void;
@@ -27,6 +28,7 @@ export function PianoList({
   totalWorldwide,
   selectedId,
   hoveredId,
+  playedIds,
   onSelect,
   onHover,
   onStartAdd,
@@ -74,8 +76,8 @@ export function PianoList({
 
   return (
     <div className="flex flex-col">
-      {/* Compact Cartographic Index Header */}
-      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-4 py-2 text-[11.5px] text-[var(--ink-secondary)]">
+      {/* Compact Cartographic Index Header (hidden on mobile where the sheet drag header already shows the count) */}
+      <div className="hidden items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65 px-4 py-2 text-[11.5px] text-[var(--ink-secondary)] md:flex">
         <span className="font-mono-tabular font-medium text-[var(--ink-primary)]">
           {withinBounds
             ? t.pianosInView(items.length)
@@ -96,6 +98,7 @@ export function PianoList({
           const days = getDaysSince(piano.lastVerifiedAt);
           const isSelected = selectedId === piano.id;
           const isHovered = hoveredId === piano.id;
+          const isPlayed = playedIds?.has(piano.id) ?? false;
 
           const freshnessDot =
             piano.status === 'removed'
@@ -146,10 +149,18 @@ export function PianoList({
                 )}
 
                 <div className="min-w-0 flex-1">
-                  {/* Title + Distance */}
+                  {/* Title + Played Gold Indicator + Distance */}
                   <div className="flex items-start justify-between gap-2">
-                    <div className="truncate text-[13.5px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:text-[var(--accent)]">
-                      {piano.name}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {isPlayed && (
+                        <span
+                          title={t.passportLabel}
+                          className="h-2 w-2 shrink-0 rounded-full bg-[#d49b27]"
+                        />
+                      )}
+                      <div className="truncate text-[13.5px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:text-[var(--accent)]">
+                        {piano.name}
+                      </div>
                     </div>
                     {distanceKm !== null && (
                       <span className="font-mono-tabular shrink-0 pt-0.5 text-[11px] text-[var(--ink-tertiary)]">
@@ -213,16 +224,22 @@ export function PianoList({
                     </span>
 
                     {piano.brand && (
-                      <span className="truncate font-medium text-[var(--ink-secondary)]">
-                        {piano.brand}
-                        {piano.model ? ` ${piano.model}` : ''}
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate font-medium text-[var(--ink-secondary)]">
+                          {piano.brand}
+                          {piano.model ? ` ${piano.model}` : ''}
+                        </span>
+                      </>
                     )}
 
                     {piano.conditionRating && (
-                      <span className="font-mono-tabular text-[var(--ink-secondary)]">
-                        {piano.conditionRating}/5
-                      </span>
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono-tabular text-[var(--ink-secondary)]">
+                          {piano.conditionRating}/5
+                        </span>
+                      </>
                     )}
 
                     {piano.accessType === 'ticket_gate' && (

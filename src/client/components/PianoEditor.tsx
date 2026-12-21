@@ -26,6 +26,7 @@ interface PianoEditorProps {
   coords: { lat: number; lng: number };
   onCancel: () => void;
   onSaved: (piano: Piano) => void;
+  onAdjustPinOnMap?: () => void;
 }
 
 const ALL_ISSUES: IssueTag[] = [
@@ -68,6 +69,7 @@ export function PianoEditor({
   coords,
   onCancel,
   onSaved,
+  onAdjustPinOnMap,
 }: PianoEditorProps) {
   // Core 5 effortless fields visible by default
   const [name, setName] = useState(initialPiano?.name ?? '');
@@ -186,7 +188,7 @@ export function PianoEditor({
     setError(null);
 
     if (name.trim().length < 2) {
-      setError('Please enter a location name.');
+      setError(t.errorNameRequired);
       return;
     }
 
@@ -293,8 +295,17 @@ export function PianoEditor({
       {/* Focused Essential Fields (Only 5 simple blocks!) */}
       <div className="atlas-scroll flex-1 space-y-4 overflow-y-auto px-4 py-4 text-[12.5px]">
         {mode === 'edit' && (
-          <div className="rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--ink-secondary)]">
-            {t.dragPinHint}
+          <div className="flex items-center justify-between gap-2 rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--ink-secondary)]">
+            <span>{t.dragPinHint}</span>
+            {onAdjustPinOnMap && (
+              <button
+                type="button"
+                onClick={onAdjustPinOnMap}
+                className="shrink-0 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] md:hidden"
+              >
+                {t.adjustOnMap}
+              </button>
+            )}
           </div>
         )}
 
@@ -317,7 +328,7 @@ export function PianoEditor({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute right-2 bottom-2 flex items-center gap-1.5 rounded-md bg-[var(--ink-primary)]/85 px-2.5 py-1 text-[11.5px] font-medium text-white backdrop-blur-sm transition hover:bg-[var(--ink-primary)]"
+                className="absolute right-2 bottom-2 flex items-center gap-1.5 rounded-md bg-[#171614]/82 px-2.5 py-1 text-[11.5px] font-medium text-white backdrop-blur-sm transition hover:bg-[#171614]"
               >
                 <CameraIcon size={13} />
                 <span>{t.addPhoto}</span>
@@ -415,7 +426,7 @@ export function PianoEditor({
               />
             </Field>
           </div>
-          <label className="flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--ink-primary)]">
+          <label className="flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--ink-primary)] md:h-[34px] md:min-h-0">
             <input
               type="checkbox"
               checked={is24h}
@@ -464,6 +475,7 @@ export function PianoEditor({
         <div className="border-t border-[var(--border-hairline)] pt-3">
           <button
             type="button"
+            aria-expanded={showMoreInstrument}
             onClick={() => setShowMoreInstrument((v) => !v)}
             className="flex w-full items-center justify-between py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           >
@@ -612,6 +624,7 @@ export function PianoEditor({
         <div className="border-t border-[var(--border-hairline)] pt-3">
           <button
             type="button"
+            aria-expanded={showMoreLocation}
             onClick={() => setShowMoreLocation((v) => !v)}
             className="flex w-full items-center justify-between py-1 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           >
@@ -671,16 +684,17 @@ export function PianoEditor({
           )}
         </div>
 
-        {/* Tiny Optional Edit Note */}
+        {/* Optional Edit Note with explicit accessible label */}
         <div className="border-t border-[var(--border-hairline)] pt-3">
-          <input
-            type="text"
-            value={editNote}
-            onChange={(e) => setEditNote(e.target.value)}
-            placeholder={t.fieldEditNotePlaceholder}
-            aria-label={t.fieldEditNote}
-            className="editor-input"
-          />
+          <Field label={t.fieldEditNote}>
+            <input
+              type="text"
+              value={editNote}
+              onChange={(e) => setEditNote(e.target.value)}
+              placeholder={t.fieldEditNotePlaceholder}
+              className="editor-input"
+            />
+          </Field>
         </div>
 
         {error && (

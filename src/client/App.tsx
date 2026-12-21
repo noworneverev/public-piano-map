@@ -44,7 +44,7 @@ const DEFAULT_FILTERS: SearchFilters = {
 const QUICK_REGIONS = [
   { label: 'Taipei', labelZh: '台北', labelJa: '台北', lat: 25.041, lng: 121.535, zoom: 11.4 },
   { label: 'Tokyo', labelZh: '東京', labelJa: '東京', lat: 35.676, lng: 139.725, zoom: 11.0 },
-  { label: 'Osaka · Kyoto', labelZh: '關西', labelJa: '関西', lat: 34.81, lng: 135.55, zoom: 9.8 },
+  { label: 'Kansai', labelZh: '關西', labelJa: '関西', lat: 34.81, lng: 135.55, zoom: 9.8 },
   { label: 'Paris', labelZh: '巴黎', labelJa: 'パリ', lat: 48.856, lng: 2.352, zoom: 11.5 },
   { label: 'London', labelZh: '倫敦', labelJa: 'ロンドン', lat: 51.518, lng: -0.095, zoom: 11.2 },
   { label: 'New York', labelZh: '紐約', labelJa: 'NY', lat: 40.735, lng: -73.995, zoom: 11.5 },
@@ -103,6 +103,9 @@ export function App() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [drawerMode, setDrawerMode] = useState<'browse' | 'edit' | 'create' | 'passport'>('browse');
   const [desktopOpen, setDesktopOpen] = useState(true);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
   const [mobileDetent, setMobileDetent] = useState<'peek' | 'half' | 'full'>('peek');
   const [sheetDragHeight, setSheetDragHeight] = useState<number | null>(null);
   const sheetDragRef = useRef<{ startY: number; startH: number; moved: boolean } | null>(null);
@@ -149,7 +152,24 @@ export function App() {
     }
   }, [passport.signInWithGoogle, showToast]);
 
-  // Apply theme attribute to document root
+  // Track viewport width for exact map crosshair / drawer alignment
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Apply theme attribute to document root atomically (zero half-white transition flicker!)
+  const toggleTheme = useCallback(() => {
+    document.documentElement.classList.add('theme-switching');
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.documentElement.classList.remove('theme-switching');
+      });
+    });
+  }, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('ppm_theme', theme);
@@ -295,7 +315,7 @@ export function App() {
 
   const handleLocateMe = useCallback(() => {
     if (!navigator.geolocation) {
-      showToast('Geolocation is not supported in this browser.');
+      showToast(t.errorGeoUnsupported);
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -306,11 +326,11 @@ export function App() {
         setFilters((f) => ({ ...f, sortBy: 'distance' }));
       },
       () => {
-        showToast('Could not access location permission.');
+        showToast(t.errorGeoDenied);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
-  }, [showToast]);
+  }, [showToast, t.errorGeoUnsupported, t.errorGeoDenied]);
 
   const handleStartCreate = () => {
     setSelectedId(null);
@@ -318,7 +338,8 @@ export function App() {
     setAddCoords(mapCenter);
     setDrawerMode('create');
     setDesktopOpen(true);
-    setMobileDetent('half');
+    // On mobile, start in 'peek' so the user gets an unobstructed full-screen map to aim the crosshair!
+    setMobileDetent('peek');
     syncUrl(null);
   };
 
@@ -387,6 +408,7 @@ export function App() {
             setEditCoords(null);
           }}
           onSaved={handlePianoSaved}
+          onAdjustPinOnMap={() => setMobileDetent('peek')}
         />
       );
     }
@@ -461,6 +483,7 @@ export function App() {
         totalWorldwide={pianos.filter((p) => p.status !== 'removed').length}
         selectedId={selectedId}
         hoveredId={hoveredId}
+        playedIds={passport.playedPianoIds}
         onSelect={handleSelectPiano}
         onHover={setHoveredId}
         onStartAdd={handleStartCreate}
@@ -514,17 +537,17 @@ export function App() {
     <>
       <button
         type="button"
-        onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onClick={toggleTheme}
         title={t.toggleTheme}
         aria-label={t.toggleTheme}
-        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
+        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
       >
         {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
       </button>
       <button
         type="button"
         onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
-        className={`flex h-11 items-center gap-1 rounded-lg px-3 text-[13px] font-medium shadow-[var(--shadow-control)] transition ${
+        className={`flex h-11 items-center gap-1 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
           drawerMode === 'create'
             ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
             : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
@@ -535,6 +558,13 @@ export function App() {
       </button>
     </>
   );
+
+  const addCenterOffsetLeft =
+    drawerMode === 'create' && desktopOpen && viewportWidth >= 768
+      ? viewportWidth >= 1024
+        ? 412
+        : 364
+      : 0;
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -548,6 +578,7 @@ export function App() {
         userLocation={userLocation}
         cameraCommand={cameraCommand}
         addMode={drawerMode === 'create'}
+        addCenterOffsetLeft={addCenterOffsetLeft}
         editingCoords={drawerMode === 'edit' ? editCoords : null}
         onSelectPiano={handleSelectPiano}
         onHoverPiano={setHoveredId}
@@ -559,8 +590,8 @@ export function App() {
         initialCenter={initialCameraRef.current}
       />
 
-      {/* TOP FLOATING COMMAND BAR & UTILITY CHROME */}
-      <header className="safe-top-header pointer-events-none absolute right-3 left-3 z-30 flex items-start justify-between gap-2 sm:right-4 sm:left-4">
+      {/* TOP FLOATING COMMAND BAR & UTILITY CHROME (z-40 sits cleanly above the z-30 mobile bottom sheet) */}
+      <header className="safe-top-header pointer-events-none absolute right-3 left-3 z-40 flex items-start justify-between gap-2 sm:right-4 sm:left-4">
         <SearchBar
           t={t}
           locale={locale}
@@ -583,6 +614,9 @@ export function App() {
           playedCount={passport.playedPianoIds.size}
           user={passport.user}
           onOpenPassport={handleOpenPassport}
+          onSearchFocus={() => {
+            if (mobileDetent === 'full') setMobileDetent('peek');
+          }}
         />
 
         {/* Desktop / Tablet Top-Right Minimal Instrument Controls */}
@@ -614,10 +648,10 @@ export function App() {
           {/* Theme Toggle */}
           <button
             type="button"
-            onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            onClick={toggleTheme}
             title={t.toggleTheme}
             aria-label={t.toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
           >
             {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
           </button>
@@ -628,7 +662,7 @@ export function App() {
             download="public-piano-map.geojson"
             title={t.exportGeoJson}
             aria-label={t.exportGeoJson}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] lg:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)] lg:flex"
           >
             <DownloadIcon size={15} />
           </a>
@@ -640,12 +674,12 @@ export function App() {
             rel="noopener noreferrer"
             title="GitHub"
             aria-label="GitHub repository"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
           >
             <GitHubIcon size={15} />
           </a>
 
-          {/* Piano Passport & Google Sync */}
+          {/* Piano Passport & Google Sync (compact icon+count on 768px tablet, full label on lg+) */}
           <button
             type="button"
             onClick={() => {
@@ -656,7 +690,8 @@ export function App() {
               }
             }}
             title={t.passportTitle}
-            className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium shadow-[var(--shadow-control)] transition ${
+            aria-label={t.passportTitle}
+            className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
               drawerMode === 'passport'
                 ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -672,7 +707,7 @@ export function App() {
             ) : (
               <PassportIcon size={15} />
             )}
-            <span>{t.passportLabel}</span>
+            <span className="hidden lg:inline">{t.passportLabel}</span>
             {passport.playedPianoIds.size > 0 && (
               <span
                 className={`font-mono-tabular rounded-full px-1.5 py-0.5 text-[10.5px] leading-none ${
@@ -690,14 +725,15 @@ export function App() {
           <button
             type="button"
             onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
-            className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium shadow-[var(--shadow-control)] transition ${
+            className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] lg:px-3 ${
               drawerMode === 'create'
                 ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                 : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
             }`}
           >
             <PlusIcon size={15} />
-            <span>{t.addPiano}</span>
+            <span className="lg:hidden">{t.addPianoShort}</span>
+            <span className="hidden lg:inline">{t.addPiano}</span>
           </button>
         </div>
       </header>
@@ -715,11 +751,12 @@ export function App() {
         </div>
       )}
 
-      {/* ADD MODE CROSSHAIR BANNER (Centered cleanly in the visible map canvas) */}
+      {/* ADD MODE CROSSHAIR BANNER (Aligned cleanly above the padded crosshair center) */}
       {drawerMode === 'create' && (
         <div
-          className={`pointer-events-none absolute top-[104px] right-3 left-3 z-20 flex justify-center md:top-16 ${
-            desktopOpen ? 'md:left-[380px] lg:left-[428px] md:right-4' : 'md:left-4 md:right-4'
+          style={addCenterOffsetLeft ? { left: addCenterOffsetLeft, right: 0 } : undefined}
+          className={`pointer-events-none absolute top-[104px] z-20 flex justify-center md:top-16 ${
+            addCenterOffsetLeft ? '' : 'right-3 left-3 md:right-4 md:left-4'
           }`}
         >
           <div className="rounded-full border border-[var(--accent)] bg-[var(--bg-surface-elevated)] px-4 py-1.5 text-center text-[12px] font-medium text-[var(--ink-primary)] shadow-[var(--shadow-panel)]">
@@ -793,7 +830,7 @@ export function App() {
                     zoom: reg.zoom,
                   })
                 }
-                className="rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                className="rounded-full px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
               >
                 {locale === 'zh-TW' ? reg.labelZh : locale === 'ja' ? reg.labelJa : reg.label}
               </button>
@@ -804,84 +841,108 @@ export function App() {
 
       {/* MOBILE NATIVE-FEELING SWIPE-DRAG 3-DETENT BOTTOM SHEET */}
       <section
-        style={
-          sheetDragHeight !== null
-            ? { height: `${sheetDragHeight}px` }
-            : mobileDetent === 'peek'
-              ? { height: 'calc(60px + env(safe-area-inset-bottom, 0px))' }
-              : undefined
-        }
+        style={{
+          height:
+            sheetDragHeight !== null
+              ? `${sheetDragHeight}px`
+              : mobileDetent === 'peek'
+                ? 'calc(64px + env(safe-area-inset-bottom, 0px))'
+                : mobileDetent === 'half'
+                  ? '52dvh'
+                  : '86dvh',
+        }}
         className={`safe-bottom-pad absolute right-0 bottom-0 left-0 z-30 flex flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:hidden ${
-          sheetDragHeight === null ? 'transition-[height] duration-250 ease-out' : ''
-        } ${
-          sheetDragHeight === null && mobileDetent === 'half'
-            ? 'h-[52dvh]'
-            : sheetDragHeight === null && mobileDetent === 'full'
-              ? 'h-[86dvh]'
-              : ''
+          sheetDragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
         }`}
       >
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
-          onPointerDown={handleSheetPointerDown}
-          onPointerMove={handleSheetPointerMove}
-          onPointerUp={handleSheetPointerUp}
-          onPointerCancel={handleSheetPointerUp}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setMobileDetent((d) => (d === 'peek' ? 'half' : d === 'half' ? 'full' : 'peek'));
-            }
-          }}
-          className="flex h-[60px] shrink-0 cursor-grab touch-none flex-col items-center justify-center border-b border-[var(--border-hairline)] px-4 select-none active:cursor-grabbing"
-        >
-          <span className="mb-1.5 h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-          <div className="flex w-full items-center justify-between gap-2 text-[12.5px]">
-            <span className="font-mono-tabular truncate font-medium text-[var(--ink-primary)]">
-              {drawerMode === 'passport'
-                ? t.passportTitle
-                : selectedPiano
-                  ? selectedPiano.name
-                  : filters.withinBounds
-                    ? t.pianosInView(filteredResults.length)
-                    : `${filteredResults.length.toLocaleString()} · ${t.brand}`}
-            </span>
-            <div className="flex shrink-0 items-center gap-2">
-              {drawerMode !== 'passport' && (
+        <div className="flex h-[64px] shrink-0 flex-col border-b border-[var(--border-hairline)] px-4 select-none">
+          {/* Dedicated swipe/tap drag handle bar (no nested buttons!) */}
+          <div
+            onPointerDown={handleSheetPointerDown}
+            onPointerMove={handleSheetPointerMove}
+            onPointerUp={handleSheetPointerUp}
+            onPointerCancel={handleSheetPointerUp}
+            className="flex h-5 w-full cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+          >
+            <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+          </div>
+
+          {/* Sibling interactive row: Left summary button + Right actions (valid HTML, zero nested buttons) */}
+          <div className="flex flex-1 items-center justify-between gap-2 pb-1.5 text-[12.5px]">
+            {drawerMode === 'create' && mobileDetent === 'peek' ? (
+              <button
+                type="button"
+                onClick={() => setMobileDetent('full')}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-[13px] font-medium text-white shadow-[var(--shadow-control)]"
+              >
+                <span>{t.confirmPinFillForm}</span>
+              </button>
+            ) : drawerMode === 'edit' && mobileDetent === 'peek' ? (
+              <button
+                type="button"
+                onClick={() => setMobileDetent('full')}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink-primary)] px-4 text-[13px] font-medium text-[var(--bg-surface)]"
+              >
+                <span>{t.doneAdjustingPin}</span>
+              </button>
+            ) : (
+              <>
                 <button
                   type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenPassport();
-                  }}
-                  aria-label={t.passportTitle}
-                  className="flex h-7 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 text-[11px] font-medium text-[var(--ink-primary)]"
+                  onClick={() => setMobileDetent((d) => (d === 'peek' ? 'half' : 'peek'))}
+                  className="font-mono-tabular flex min-w-0 flex-1 items-center gap-1.5 truncate text-left font-medium text-[var(--ink-primary)]"
                 >
-                  {passport.user?.photoUrl ? (
-                    <img
-                      src={passport.user.photoUrl}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-4 w-4 rounded-full object-cover"
-                    />
-                  ) : (
-                    <PassportIcon size={12.5} className="text-[var(--accent)]" />
-                  )}
-                  <span>{t.passportLabel}</span>
-                  {passport.playedPianoIds.size > 0 && (
-                    <span className="font-mono-tabular text-[10.5px] text-[var(--ink-secondary)]">
-                      {passport.playedPianoIds.size}
-                    </span>
-                  )}
+                  <span className="truncate">
+                    {drawerMode === 'passport'
+                      ? t.passportTitle
+                      : drawerMode === 'create'
+                        ? t.addPiano
+                        : drawerMode === 'edit'
+                          ? t.editModeTitle
+                          : selectedPiano
+                            ? selectedPiano.name
+                            : filters.withinBounds
+                              ? t.pianosInView(filteredResults.length)
+                              : `${filteredResults.length.toLocaleString()} · ${t.brand}`}
+                  </span>
                 </button>
-              )}
-              <span className="text-[11.5px] text-[var(--ink-tertiary)]">
-                {mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
-              </span>
-            </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {drawerMode === 'browse' && (
+                    <button
+                      type="button"
+                      onClick={handleOpenPassport}
+                      aria-label={t.passportTitle}
+                      className="flex h-7 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[11.5px] font-medium whitespace-nowrap text-[var(--ink-primary)]"
+                    >
+                      {passport.user?.photoUrl ? (
+                        <img
+                          src={passport.user.photoUrl}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          className="h-4 w-4 rounded-full object-cover"
+                        />
+                      ) : (
+                        <PassportIcon size={12.5} className="text-[var(--accent)]" />
+                      )}
+                      <span>{t.passportLabel}</span>
+                      {passport.playedPianoIds.size > 0 && (
+                        <span className="font-mono-tabular text-[10.5px] text-[var(--ink-secondary)]">
+                          {passport.playedPianoIds.size}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMobileDetent((d) => (d === 'peek' ? 'half' : 'peek'))}
+                    className="px-1 py-1 text-[11.5px] font-medium text-[var(--ink-tertiary)] hover:text-[var(--ink-primary)]"
+                  >
+                    {mobileDetent === 'peek' ? t.openDrawer : t.closeDrawer}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

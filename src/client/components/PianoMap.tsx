@@ -23,6 +23,7 @@ interface PianoMapProps {
   userLocation: { lat: number; lng: number } | null;
   cameraCommand: MapCameraCommand | null;
   addMode: boolean;
+  addCenterOffsetLeft?: number;
   editingCoords: { lat: number; lng: number } | null;
   onSelectPiano: (piano: Piano) => void;
   onHoverPiano: (id: string | null) => void;
@@ -64,6 +65,7 @@ export function PianoMap({
   userLocation,
   cameraCommand,
   addMode,
+  addCenterOffsetLeft = 0,
   editingCoords,
   onSelectPiano,
   onHoverPiano,
@@ -199,8 +201,10 @@ export function PianoMap({
     if (!map || !cameraCommand) return;
 
     if (cameraCommand.bounds) {
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+      const leftPad = vw >= 1024 ? 420 : vw >= 768 ? 368 : 24;
       map.fitBounds(cameraCommand.bounds, {
-        padding: { top: 96, bottom: 72, left: 420, right: 64 },
+        padding: { top: 96, bottom: vw >= 768 ? 72 : 110, left: leftPad, right: vw >= 768 ? 64 : 24 },
         maxZoom: 14,
         duration: 750,
       });
@@ -214,13 +218,17 @@ export function PianoMap({
     }
   }, [cameraCommand]);
 
-  // Emit center immediately when entering addMode
+  // Align map logical center with visible canvas during "+ Add Piano" mode
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !addMode) return;
-    const c = map.getCenter();
-    onAddCenterChange({ lat: c.lat, lng: c.lng });
-  }, [addMode, onAddCenterChange]);
+    if (!map) return;
+    const leftPad = addMode ? addCenterOffsetLeft : 0;
+    map.setPadding({ left: leftPad, top: 0, right: 0, bottom: 0 });
+    if (addMode) {
+      const c = map.getCenter();
+      onAddCenterChange({ lat: c.lat, lng: c.lng });
+    }
+  }, [addMode, addCenterOffsetLeft, onAddCenterChange]);
 
   // Render draggable vermilion pin during inline edit mode
   useEffect(() => {
@@ -452,9 +460,12 @@ export function PianoMap({
         </div>
       )}
 
-      {/* Precision Center Crosshair for "+ Add Piano" Mode */}
+      {/* Precision Center Crosshair for "+ Add Piano" Mode (aligned with padded map center) */}
       {addMode && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+        <div
+          style={{ left: addCenterOffsetLeft }}
+          className="pointer-events-none absolute inset-y-0 right-0 z-20 flex items-center justify-center"
+        >
           <div className="relative flex items-center justify-center">
             <span className="absolute h-10 w-[1.5px] bg-[var(--accent)]/60" />
             <span className="absolute h-[1.5px] w-10 bg-[var(--accent)]/60" />

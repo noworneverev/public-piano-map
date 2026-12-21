@@ -2,6 +2,7 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 :root {
+  color-scheme: light;
   /* Warm Paper Editorial Cartography Palette (Light Default) */
   --bg-canvas: #efede6;
   --bg-surface: #fcfbf9;
@@ -41,6 +42,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #0e0f10;
   --bg-surface: #17181a;
   --bg-surface-elevated: #1e2023;
@@ -316,6 +318,12 @@ a:focus-visible {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 .editor-input {
   width: 100%;
   border-radius: 6px;
@@ -328,25 +336,7 @@ a:focus-visible {
 }
 
 @media (min-width: 768px) {
-  .map-controls-anchor {
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-}
-
-@media (min-width: 768px) {
-  .map-controls-anchor {
-    bottom: 42px;
-  }
-}
-
-.safe-top-header {
-  top: calc(12px + env(safe-area-inset-top, 0px));
-}
-
-.safe-bottom-pad {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-.editor-input {
+  .editor-input {
     padding: 6px 10px;
     font-size: 12.5px;
   }

@@ -36,6 +36,7 @@ interface SearchBarProps {
   playedCount?: number;
   user?: AuthUser | null;
   onOpenPassport?: () => void;
+  onSearchFocus?: () => void;
 }
 
 export function SearchBar({
@@ -55,6 +56,7 @@ export function SearchBar({
   playedCount = 0,
   user,
   onOpenPassport,
+  onSearchFocus,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +141,7 @@ export function SearchBar({
 
   const extraFilterCount = [
     filters.playedOnly,
+    filters.indoorOnly,
     filters.verifiedRecentOnly,
     filters.goodConditionOnly,
     filters.allowsEnsemble,
@@ -197,12 +200,12 @@ export function SearchBar({
               className="flex shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-[var(--ink-primary)] transition hover:bg-[var(--bg-subtle)]"
             >
               <PianoKeysMark size={19} className="text-[var(--accent)]" />
-              <span className="font-editorial hidden text-[15px] font-semibold tracking-[-0.015em] sm:inline">
+              <span className="font-editorial hidden text-[15px] font-semibold tracking-[-0.015em] lg:inline">
                 {t.brand}
               </span>
             </button>
 
-            <span className="hidden h-5 w-px bg-[var(--border-hairline)] sm:block" />
+            <span className="hidden h-5 w-px bg-[var(--border-hairline)] lg:block" />
 
             <SearchIcon size={15} className="shrink-0 text-[var(--ink-tertiary)]" />
 
@@ -210,7 +213,10 @@ export function SearchBar({
               ref={inputRef}
               type="text"
               value={filters.query}
-              onFocus={() => setFocused(true)}
+              onFocus={() => {
+                setFocused(true);
+                onSearchFocus?.();
+              }}
               onKeyDown={handleKeyDown}
               onChange={(e) => onChangeFilters({ ...filters, query: e.target.value })}
               placeholder={t.searchPlaceholder}
@@ -347,9 +353,9 @@ export function SearchBar({
         {mobileTopActions && <div className="flex shrink-0 items-center gap-1.5 md:hidden">{mobileTopActions}</div>}
       </div>
 
-      {/* Tactile Quick-Filter Capsule Ribbon (100% full-width on mobile!) */}
+      {/* Tactile Quick-Filter Capsule Ribbon (4 high-frequency chips — zero clipping across locales & viewports!) */}
       <div className="relative flex min-w-0 items-center gap-1.5">
-        <div className="no-scrollbar filter-ribbon-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
           <FilterChip
             active={filters.openNow}
             onClick={() => onChangeFilters({ ...filters, openNow: !filters.openNow })}
@@ -380,20 +386,14 @@ export function SearchBar({
           >
             {t.filterFree}
           </FilterChip>
-
-          <FilterChip
-            active={filters.indoorOnly}
-            onClick={() => onChangeFilters({ ...filters, indoorOnly: !filters.indoorOnly })}
-          >
-            {t.filterIndoor}
-          </FilterChip>
         </div>
 
         {/* More Filters Trigger */}
         <button
           type="button"
           onClick={() => setShowMore((v) => !v)}
-          className={`flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium shadow-[var(--shadow-control)] transition ${
+          aria-expanded={showMore}
+          className={`flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
             showMore || extraFilterCount > 0
               ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
               : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -410,7 +410,7 @@ export function SearchBar({
 
         {/* Structured Advanced Filters Popover */}
         {showMore && (
-          <div className="absolute top-[calc(100%+6px)] right-0 z-50 w-[300px] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-panel)]">
+          <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 z-50 max-h-[calc(100dvh-136px)] w-[min(300px,calc(100vw-24px))] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-panel)]">
             <div className="mb-2.5 flex items-center justify-between">
               <span className="text-[12px] font-semibold tracking-[0.04em] text-[var(--ink-secondary)] uppercase">
                 {t.moreFilters}
@@ -440,6 +440,11 @@ export function SearchBar({
                   }
                 />
               )}
+              <ToggleRow
+                label={t.filterIndoor}
+                checked={filters.indoorOnly}
+                onChange={(v) => onChangeFilters({ ...filters, indoorOnly: v })}
+              />
               <ToggleRow
                 label={t.filterVerified}
                 checked={filters.verifiedRecentOnly}
@@ -489,7 +494,7 @@ export function SearchBar({
                     sortBy: e.target.value as SearchFilters['sortBy'],
                   })
                 }
-                className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[12.5px] text-[var(--ink-primary)]"
+                className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[16px] text-[var(--ink-primary)] md:text-[12.5px]"
               >
                 <option value="relevance">{t.sortRelevance}</option>
                 <option value="distance">{t.sortDistance}</option>
@@ -597,7 +602,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium shadow-[var(--shadow-control)] transition ${
+      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
         active
           ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
           : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'

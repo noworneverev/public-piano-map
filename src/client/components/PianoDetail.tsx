@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { computeOpenState, getDaysSince } from '../../shared/hours';
+import { computeFreshness, computeOpenState, getDaysSince } from '../../shared/hours';
 import type {
   AuthUser,
   IssueTag,
@@ -83,7 +83,7 @@ export function PianoDetail({
   const [reportStatus, setReportStatus] = useState<PianoStatus>(piano.status);
   const [reportRating, setReportRating] = useState<number>(piano.conditionRating ?? 4);
   const [reportIssues, setReportIssues] = useState<IssueTag[]>(piano.issueTags);
-  const [reportNotes, setReportNotes] = useState<string>(piano.conditionNotes ?? '');
+  const [reportNotes, setReportNotes] = useState<string>('');
   const [reportError, setReportError] = useState<string | null>(null);
 
   const [photos, setPhotos] = useState<PianoPhoto[]>([]);
@@ -105,7 +105,7 @@ export function PianoDetail({
     setReportStatus(piano.status);
     setReportRating(piano.conditionRating ?? 4);
     setReportIssues(piano.issueTags);
-    setReportNotes(piano.conditionNotes ?? '');
+    setReportNotes('');
     setReportError(null);
 
     let active = true;
@@ -129,7 +129,17 @@ export function PianoDetail({
       .finally(() => setLoadingRev(false));
   }, [tab, piano.id, piano.version]);
 
+  useEffect(() => {
+    if (!lightboxUrl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxUrl(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxUrl]);
+
   const openState = computeOpenState(piano.hours, piano.timezone, piano.status);
+  const freshness = computeFreshness(piano.lastVerifiedAt);
   const days = getDaysSince(piano.lastVerifiedAt);
 
   const resolvedCover = resolveMediaUrl(piano.photoUrl);
@@ -184,10 +194,11 @@ export function PianoDetail({
     setVerifying(true);
     setReportError(null);
     try {
+      const trimmedNote = reportNotes.trim();
       const updated = await verifyPianoApi(piano.id, {
         status: reportStatus,
         conditionRating: reportStatus === 'removed' ? null : reportRating,
-        conditionNotes: reportNotes.trim() || null,
+        ...(trimmedNote ? { conditionNotes: trimmedNote } : {}),
         issueTags: reportIssues,
         editorName: getSavedNickname() || undefined,
         summary: `Updated status (${t.statusLabel[reportStatus]})`,
@@ -391,14 +402,18 @@ export function PianoDetail({
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
               piano.status === 'active'
-                ? 'bg-[var(--status-active-soft)] text-[var(--status-active)]'
+                ? freshness === 'stale'
+                  ? 'bg-[var(--status-stale-soft)] text-[var(--status-stale)]'
+                  : 'bg-[var(--status-active-soft)] text-[var(--status-active)]'
                 : piano.status === 'removed'
                   ? 'bg-[var(--status-removed-soft)] text-[var(--status-removed)]'
                   : 'bg-[var(--status-limited-soft)] text-[var(--status-limited)]'
             }`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            {t.statusLabel[piano.status]}
+            {piano.status === 'active' && freshness === 'stale'
+              ? `${t.statusLabel[piano.status]} · ${t.staleListingHint}`
+              : t.statusLabel[piano.status]}
           </span>
 
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--ink-secondary)]">
@@ -435,21 +450,21 @@ export function PianoDetail({
           <span className="tabular-nums">{t.verifiedCount(piano.verifiedCount)}</span>
         </div>
 
-        {/* Clean Action Strip: Check-in, Photo, Edit, Report */}
-        <div className="mt-3.5 flex flex-wrap gap-2">
+        {/* Clean Action Strip: Check-in, Photo, Edit, Report (whitespace-nowrap prevents 360px 2-line breaks!) */}
+        <div className="mt-3.5 flex flex-wrap gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => {
               setShowCheckinTray((v) => !v);
               setShowReport(false);
             }}
-            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition ${
+            className={`flex h-9 min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap transition sm:px-3 sm:text-[12.5px] ${
               myCheckinCount > 0
                 ? 'border-[var(--status-active)] bg-[var(--status-active-soft)] text-[var(--status-active)] hover:opacity-90'
                 : 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:opacity-90'
             }`}
           >
-            <CheckCircleIcon size={15} />
+            <CheckCircleIcon size={14.5} className="shrink-0" />
             <span>
               {myCheckinCount > 0 ? t.checkedInCount(myCheckinCount) : t.checkInAction}
             </span>
@@ -459,18 +474,18 @@ export function PianoDetail({
             type="button"
             disabled={uploadingPhoto}
             onClick={() => photoInputRef.current?.click()}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60"
+            className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60 sm:px-3"
           >
-            <CameraIcon size={14} />
+            <CameraIcon size={14} className="shrink-0" />
             <span>{uploadingPhoto ? t.uploadingPhoto : t.addPhoto}</span>
           </button>
 
           <button
             type="button"
             onClick={onEdit}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+            className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] sm:gap-1.5 sm:px-3"
           >
-            <EditIcon size={13.5} />
+            <EditIcon size={13.5} className="shrink-0" />
             <span>{t.editLabel}</span>
           </button>
 
@@ -482,7 +497,7 @@ export function PianoDetail({
             }}
             title={t.reportStatus}
             aria-label={t.reportStatus}
-            className={`flex h-9 w-9 items-center justify-center rounded-md border transition ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition ${
               showReport
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]'
@@ -601,41 +616,51 @@ export function PianoDetail({
                   </div>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap gap-1">
-                  {ALL_ISSUES.map((tag) => {
-                    const active = reportIssues.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() =>
-                          setReportIssues(
+                <div className="mt-2.5">
+                  <div className="mb-1 text-[11px] font-medium text-[var(--ink-secondary)]">
+                    {t.knownIssues}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    {ALL_ISSUES.map((tag) => {
+                      const active = reportIssues.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() =>
+                            setReportIssues(
+                              active
+                                ? reportIssues.filter((x) => x !== tag)
+                                : [...reportIssues, tag]
+                            )
+                          }
+                          className={`truncate rounded-md border px-2 py-1 text-center text-[11px] transition ${
                             active
-                              ? reportIssues.filter((x) => x !== tag)
-                              : [...reportIssues, tag]
-                          )
-                        }
-                        className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
-                          active
-                            ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        {t.issueLabel[tag]}
-                      </button>
-                    );
-                  })}
+                              ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
+                          }`}
+                        >
+                          {t.issueLabel[tag]}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </>
             )}
 
-            <textarea
-              rows={2}
-              value={reportNotes}
-              onChange={(e) => setReportNotes(e.target.value)}
-              placeholder={t.quickNotePlaceholder}
-              className="mt-2.5 w-full rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-primary)] placeholder:text-[var(--ink-tertiary)]"
-            />
+            <label className="mt-2.5 block">
+              <div className="mb-1 text-[11px] font-medium text-[var(--ink-secondary)]">
+                {t.reportNoteLabel}
+              </div>
+              <textarea
+                rows={2}
+                value={reportNotes}
+                onChange={(e) => setReportNotes(e.target.value)}
+                placeholder={t.quickNotePlaceholder}
+                className="editor-input"
+              />
+            </label>
 
             {reportError && (
               <div className="mt-2 text-[11.5px] text-[var(--status-removed)]">{reportError}</div>
@@ -698,6 +723,7 @@ export function PianoDetail({
               >
                 <CompassIcon size={13.5} className="text-[var(--accent)]" />
                 <span>{t.navigateGoogle}</span>
+                <ExternalLinkIcon size={11.5} className="text-[var(--ink-tertiary)]" />
               </a>
               <a
                 href={appleMapsUrl}
@@ -854,14 +880,20 @@ export function PianoDetail({
             </div>
 
             <dl className="mt-2.5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--border-hairline)] text-[12px]">
-              {ruleItems.map((item) => (
-                <div key={item.label} className="bg-[var(--bg-surface)] px-2.5 py-2">
-                  <dt className="text-[10.5px] text-[var(--ink-tertiary)]">{item.label}</dt>
-                  <dd className={`mt-0.5 font-medium ${item.cls ?? 'text-[var(--ink-primary)]'}`}>
-                    {item.value}
-                  </dd>
-                </div>
-              ))}
+              {ruleItems.map((item, idx) => {
+                const spanFull = idx === ruleItems.length - 1 && ruleItems.length % 2 === 1;
+                return (
+                  <div
+                    key={item.label}
+                    className={`bg-[var(--bg-surface)] px-2.5 py-2 ${spanFull ? 'col-span-2' : ''}`}
+                  >
+                    <dt className="text-[10.5px] text-[var(--ink-tertiary)]">{item.label}</dt>
+                    <dd className={`mt-0.5 font-medium ${item.cls ?? 'text-[var(--ink-primary)]'}`}>
+                      {item.value}
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
 
             {piano.rules.notes && (

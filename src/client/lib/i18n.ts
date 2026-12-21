@@ -129,11 +129,19 @@ export interface Translations {
   reportDialogTitle: string;
   tuningRating: string;
   knownIssues: string;
+  reportNoteLabel: string;
   quickNotePlaceholder: string;
   submitReport: string;
+  staleListingHint: string;
 
   // Simplified Editor & Add Piano
   addModeBannerTitle: string;
+  confirmPinFillForm: string;
+  adjustOnMap: string;
+  doneAdjustingPin: string;
+  errorNameRequired: string;
+  errorGeoUnsupported: string;
+  errorGeoDenied: string;
   editModeTitle: string;
   fieldPhoto: string;
   fieldPhotoHint: string;
@@ -270,7 +278,7 @@ const zhTW: Translations = {
     sticky_keys: '鍵盤微黏',
     dead_keys: '有鍵不響',
     broken_pedal: '踏板異常',
-    volume_muted: '有弱音裝置',
+    volume_muted: '音量受限／弱音',
     weather_wear: '受潮損耗',
   },
   openNow: '開放中',
@@ -335,10 +343,18 @@ const zhTW: Translations = {
   reportDialogTitle: '更新現場琴況',
   tuningRating: '琴況評分',
   knownIssues: '異常項目',
+  reportNoteLabel: '現場備註（選填）',
   quickNotePlaceholder: '例：今天剛調過音、高音 F 鍵略黏…',
   submitReport: '送出',
+  staleListingHint: '久未確認',
 
   addModeBannerTitle: '移動地圖將準星對準鋼琴位置',
+  confirmPinFillForm: '確認位置・填寫資料',
+  adjustOnMap: '在地圖上微調紅點位置',
+  doneAdjustingPin: '完成定位・繼續編輯',
+  errorNameRequired: '請輸入鋼琴地點名稱',
+  errorGeoUnsupported: '此瀏覽器不支援定位功能',
+  errorGeoDenied: '無法取得定位權限',
   editModeTitle: '編輯資訊',
   fieldPhoto: '現場照片',
   fieldPhotoHint: '點選或拍照上傳，自動壓縮最佳化',
@@ -393,7 +409,7 @@ const zhTW: Translations = {
 
 const en: Translations = {
   brand: 'Public Piano Map',
-  searchPlaceholder: 'Search station, city, landmark, or brand…',
+  searchPlaceholder: 'Search station, city, or brand…',
   clearSearch: 'Clear',
   jumpToPlace: 'Jump to place',
   matchingPianos: 'Pianos',
@@ -545,10 +561,18 @@ const en: Translations = {
   reportDialogTitle: 'Update condition',
   tuningRating: 'Condition',
   knownIssues: 'Issues',
+  reportNoteLabel: 'On-site note (optional)',
   quickNotePlaceholder: 'e.g., Freshly tuned, or high F sticks slightly…',
   submitReport: 'Submit',
+  staleListingHint: 'Needs check',
 
   addModeBannerTitle: 'Drag map to place pin on the piano',
+  confirmPinFillForm: 'Confirm spot & fill details',
+  adjustOnMap: 'Adjust red pin on map',
+  doneAdjustingPin: 'Done · Back to form',
+  errorNameRequired: 'Please enter a location name.',
+  errorGeoUnsupported: 'Geolocation is not supported in this browser.',
+  errorGeoDenied: 'Could not access location permission.',
   editModeTitle: 'Edit piano',
   fieldPhoto: 'Photo',
   fieldPhotoHint: 'Upload or snap a photo (auto-compressed)',
@@ -603,7 +627,7 @@ const en: Translations = {
 
 const ja: Translations = {
   brand: 'Public Piano Map',
-  searchPlaceholder: '駅名・都市・施設・メーカーを検索…',
+  searchPlaceholder: '駅名・都市・施設を検索…',
   clearSearch: 'クリア',
   jumpToPlace: '場所へ移動',
   matchingPianos: '一致するピアノ',
@@ -755,10 +779,18 @@ const ja: Translations = {
   reportDialogTitle: '状態を更新',
   tuningRating: '状態評価',
   knownIssues: '気になる点',
+  reportNoteLabel: '現地メモ（任意）',
   quickNotePlaceholder: '例：調律されたばかり、高音に軽い引っかかりあり…',
   submitReport: '送信',
+  staleListingHint: '要確認',
 
   addModeBannerTitle: '地図を動かして位置を合わせてください',
+  confirmPinFillForm: 'この位置で情報を入力',
+  adjustOnMap: '地図上で赤いピンを調整',
+  doneAdjustingPin: '位置を決定・入力に戻る',
+  errorNameRequired: '設置場所名を入力してください',
+  errorGeoUnsupported: 'このブラウザは位置情報に対応していません',
+  errorGeoDenied: '位置情報の権限を取得できませんでした',
   editModeTitle: '情報を編集',
   fieldPhoto: '写真',
   fieldPhotoHint: 'タップして写真を選択（自動圧縮）',
