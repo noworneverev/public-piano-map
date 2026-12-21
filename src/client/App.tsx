@@ -47,7 +47,7 @@ const QUICK_REGIONS = [
   { label: 'Kansai', labelZh: '關西', labelJa: '関西', lat: 34.81, lng: 135.55, zoom: 9.8 },
   { label: 'Paris', labelZh: '巴黎', labelJa: 'パリ', lat: 48.856, lng: 2.352, zoom: 11.5 },
   { label: 'London', labelZh: '倫敦', labelJa: 'ロンドン', lat: 51.518, lng: -0.095, zoom: 11.2 },
-  { label: 'New York', labelZh: '紐約', labelJa: 'NY', lat: 40.735, lng: -73.995, zoom: 11.5 },
+  { label: 'NYC', labelZh: '紐約', labelJa: 'NY', lat: 40.735, lng: -73.995, zoom: 11.5 },
 ];
 
 function getInitialCamera(locale: Locale): { lat: number; lng: number; zoom: number } {
@@ -810,14 +810,14 @@ export function App() {
         </button>
       </aside>
 
-      {/* QUICK REGIONAL ATLAS JUMPS (Centered cleanly in the visible map area to the right of drawer) */}
+      {/* QUICK REGIONAL ATLAS JUMPS (Centered cleanly in the visible map area, clear of drawer & zoom controls) */}
       {mapZoom < 8.5 && drawerMode === 'browse' && (
         <div
-          className={`pointer-events-none absolute right-16 z-10 hidden justify-center md:bottom-11 md:flex lg:bottom-4 ${
-            desktopOpen ? 'md:left-[380px] lg:left-[428px]' : 'left-4'
+          className={`pointer-events-none absolute right-[68px] z-10 hidden justify-center md:bottom-11 md:flex lg:right-16 lg:bottom-4 ${
+            desktopOpen ? 'md:left-[376px] lg:left-[428px]' : 'left-4'
           }`}
         >
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 p-1 shadow-[var(--shadow-control)] backdrop-blur-sm">
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 p-1 shadow-[var(--shadow-control)] backdrop-blur-sm lg:gap-1">
             {QUICK_REGIONS.map((reg) => (
               <button
                 key={reg.label}
@@ -830,7 +830,7 @@ export function App() {
                     zoom: reg.zoom,
                   })
                 }
-                className="rounded-full px-2.5 py-1 text-[11.5px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                className="rounded-full px-2 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] lg:px-2.5 lg:text-[11.5px]"
               >
                 {locale === 'zh-TW' ? reg.labelZh : locale === 'ja' ? reg.labelJa : reg.label}
               </button>
