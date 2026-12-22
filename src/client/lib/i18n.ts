@@ -43,6 +43,25 @@ export interface Translations {
   passportEmptyTitle: string;
   passportEmptyHint: string;
   removeCheckin: string;
+  bookletTitle: string;
+  bookletOpenBtn: string;
+  bookletStampCount: (n: number) => string;
+  bookletCoverSubtitle: string;
+  bookletCoverLabel: string;
+  bookletOpenAction: string;
+  bookletPrevPage: string;
+  bookletNextPage: string;
+  bookletHolderLabel: string;
+  bookletDefaultHolder: string;
+  bookletEditHolder: string;
+  bookletFirstPlay: string;
+  bookletLatestPlay: string;
+  bookletVisitedRegions: string;
+  bookletVisasHeader: string;
+  bookletEmptySlot: string;
+  bookletStampTapHint: string;
+  bookletExportPng: string;
+  bookletExported: string;
 
   // Filters
   filterOpenNow: string;
@@ -231,6 +250,25 @@ const zhTW: Translations = {
   passportEmptyTitle: '還沒有打卡足跡',
   passportEmptyHint: '點開任一座公共鋼琴按下「彈過打卡」，即可開始收集你的世界鋼琴地圖。',
   removeCheckin: '移除紀錄',
+  bookletTitle: '世界公共鋼琴護照',
+  bookletOpenBtn: '翻開護照小冊子',
+  bookletStampCount: (n) => `${n} 枚印章`,
+  bookletCoverSubtitle: '世界公共鋼琴護照',
+  bookletCoverLabel: '封面',
+  bookletOpenAction: '翻開內頁',
+  bookletPrevPage: '上一頁',
+  bookletNextPage: '下一頁',
+  bookletHolderLabel: '持有人 HOLDER',
+  bookletDefaultHolder: '旅人鋼琴家',
+  bookletEditHolder: '編輯護照姓名',
+  bookletFirstPlay: '首次彈奏',
+  bookletLatestPlay: '最近打卡',
+  bookletVisitedRegions: '造訪地區',
+  bookletVisasHeader: '紀念印章 · PIANO STAMPS',
+  bookletEmptySlot: '待蓋印記',
+  bookletStampTapHint: '點擊印章前往該琴',
+  bookletExportPng: '下載紀念圖',
+  bookletExported: '已下載護照紀念圖 (PNG)',
 
   filterOpenNow: '開放中',
   filterGrand: '平台琴',
@@ -449,6 +487,25 @@ const en: Translations = {
   passportEmptyTitle: 'No check-ins yet',
   passportEmptyHint: 'Open any piano and tap Check in to start collecting your global map.',
   removeCheckin: 'Remove',
+  bookletTitle: 'Piano Passport Booklet',
+  bookletOpenBtn: 'Open Passport Booklet',
+  bookletStampCount: (n) => `${n} ${n === 1 ? 'stamp' : 'stamps'}`,
+  bookletCoverSubtitle: 'GLOBAL STREET PIANO PASSPORT',
+  bookletCoverLabel: 'Cover',
+  bookletOpenAction: 'Open booklet',
+  bookletPrevPage: 'Prev',
+  bookletNextPage: 'Next',
+  bookletHolderLabel: 'HOLDER',
+  bookletDefaultHolder: 'Traveling Pianist',
+  bookletEditHolder: 'Edit holder name',
+  bookletFirstPlay: 'FIRST PLAY',
+  bookletLatestPlay: 'LATEST PLAY',
+  bookletVisitedRegions: 'VISITED REGIONS',
+  bookletVisasHeader: 'VISAS · PIANO STAMPS',
+  bookletEmptySlot: 'NEXT PIANO',
+  bookletStampTapHint: 'Tap stamp to locate',
+  bookletExportPng: 'Save PNG',
+  bookletExported: 'Passport PNG saved',
 
   filterOpenNow: 'Open now',
   filterGrand: 'Grand',
@@ -667,6 +724,25 @@ const ja: Translations = {
   passportEmptyTitle: 'まだ演奏記録がありません',
   passportEmptyHint: 'ピアノを選んで「弾いた記録」を押すと、あなただけのピアノ巡りマップが作れます。',
   removeCheckin: '削除',
+  bookletTitle: 'ストリートピアノ旅券',
+  bookletOpenBtn: 'パスポート冊子を開く',
+  bookletStampCount: (n) => `スタンプ ${n} 個`,
+  bookletCoverSubtitle: 'ストリートピアノ旅券',
+  bookletCoverLabel: '表紙',
+  bookletOpenAction: 'ページを開く',
+  bookletPrevPage: '前へ',
+  bookletNextPage: '次へ',
+  bookletHolderLabel: '所持者 HOLDER',
+  bookletDefaultHolder: '旅するピアニスト',
+  bookletEditHolder: '名前を編集',
+  bookletFirstPlay: '初演奏日',
+  bookletLatestPlay: '最終記録',
+  bookletVisitedRegions: '訪問地域',
+  bookletVisasHeader: '記念スタンプ · PIANO STAMPS',
+  bookletEmptySlot: '次のピアノ',
+  bookletStampTapHint: 'スタンプを押して地図へ',
+  bookletExportPng: '画像で保存',
+  bookletExported: 'パスポート画像を保存しました',
 
   filterOpenNow: '開放中',
   filterGrand: 'グランド',

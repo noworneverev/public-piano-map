@@ -3,6 +3,11 @@ name: Deploy to Cloudflare Workers
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/worker/**'
+      - 'src/shared/**'
+      - 'migrations/**'
+      - 'wrangler.jsonc'
   workflow_dispatch:
 
 concurrency:

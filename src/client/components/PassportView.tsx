@@ -3,8 +3,10 @@ import type { AuthUser, Piano, PianoCheckin } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import {
   ArrowLeftIcon,
+  BookOpenIcon,
   GoogleMark,
   GrandPianoIcon,
+  PianoKeysMark,
   TrashIcon,
   UprightPianoIcon,
 } from './Icons';
@@ -17,6 +19,7 @@ interface PassportViewProps {
   pianoById: Map<string, Piano>;
   playedOnly: boolean;
   onTogglePlayedOnly: () => void;
+  onOpenBooklet: () => void;
   onSignInGoogle: () => void;
   onSignOut: () => void;
   onSelectPiano: (piano: Piano) => void;
@@ -32,6 +35,7 @@ export function PassportView({
   pianoById,
   playedOnly,
   onTogglePlayedOnly,
+  onOpenBooklet,
   onSignInGoogle,
   onSignOut,
   onSelectPiano,
@@ -149,6 +153,30 @@ export function PassportView({
             <div className="text-[10.5px] text-[var(--ink-tertiary)]">{t.statCountries}</div>
           </div>
         </div>
+
+        {/* Tactile Mini Passport Booklet Launcher */}
+        <button
+          type="button"
+          onClick={onOpenBooklet}
+          className="passport-cover group mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-[#C9A45C]/45 px-3.5 py-2.5 text-left text-[#F1DFB4] shadow-[var(--shadow-control)] transition hover:border-[#DEC07D]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#C9A45C]/45 bg-[#C9A45C]/10 text-[#DEC07D]">
+              <PianoKeysMark size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-[13px] font-semibold tracking-[0.01em] text-[#F4E6C3]">
+                {t.bookletOpenBtn}
+              </div>
+              <div className="font-mono-tabular text-[10.5px] tracking-[0.06em] text-[#C9A45C]">
+                {t.bookletStampCount(checkins.length)}
+              </div>
+            </div>
+          </div>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9A45C]/35 text-[#DEC07D] transition group-hover:bg-[#C9A45C] group-hover:text-[#181E29]">
+            <BookOpenIcon size={14} />
+          </span>
+        </button>
 
         {/* One-Click Map Filter: Show Only My Played Pianos */}
         {stats.pianos > 0 && (

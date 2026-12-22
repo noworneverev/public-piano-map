@@ -401,3 +401,17 @@ export function TrashIcon({ size = 14, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function BookOpenIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        d="M12 6.5C10.3 5.2 7.8 4.8 4.5 5.2V18.2C7.8 17.8 10.3 18.2 12 19.5C13.7 18.2 16.2 17.8 19.5 18.2V5.2C16.2 4.8 13.7 5.2 12 6.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M12 6.5V19.5" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}

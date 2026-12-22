@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SunIcon,
 } from './components/Icons';
+import { PassportBookletModal } from './components/PassportBookletModal';
 import { PassportView } from './components/PassportView';
 import { PianoDetail } from './components/PianoDetail';
 import { PianoEditor } from './components/PianoEditor';
@@ -102,6 +103,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [drawerMode, setDrawerMode] = useState<'browse' | 'edit' | 'create' | 'passport'>('browse');
+  const [bookletOpen, setBookletOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
@@ -429,6 +431,7 @@ export function App() {
               withinBounds: !f.playedOnly ? false : f.withinBounds,
             }))
           }
+          onOpenBooklet={() => setBookletOpen(true)}
           onSignInGoogle={handleGoogleSignIn}
           onSignOut={passport.signOut}
           onSelectPiano={handleSelectPiano}
@@ -950,6 +953,20 @@ export function App() {
           <div className="atlas-scroll flex-1 overflow-y-auto">{renderPanelContent()}</div>
         )}
       </section>
+
+      {/* TACTILE PIANO PASSPORT BOOKLET MODAL */}
+      <PassportBookletModal
+        open={bookletOpen}
+        t={t}
+        locale={locale}
+        user={passport.user}
+        checkins={passport.checkins}
+        pianoById={pianoById}
+        onClose={() => setBookletOpen(false)}
+        onSelectPiano={handleSelectPiano}
+        onSignInGoogle={handleGoogleSignIn}
+        onToast={showToast}
+      />
 
       {/* EPHEMERAL TOAST */}
       {toast && (

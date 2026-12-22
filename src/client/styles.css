@@ -348,3 +348,29 @@ html.theme-switching *::after {
   outline-offset: 0;
 }
 
+/* Tactile Physical Piano Passport Booklet Surfaces */
+.passport-cover {
+  background-color: #1a2230;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+}
+
+.passport-paper {
+  background-color: #f7f3e9;
+  background-image: radial-gradient(rgba(23, 22, 20, 0.055) 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
