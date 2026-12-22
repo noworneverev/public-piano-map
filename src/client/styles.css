@@ -531,22 +531,18 @@ html.theme-switching *::after {
 
 @keyframes passportMobileFlipNext {
   0% {
-    opacity: 0.35;
-    transform: rotateY(22deg) translateX(18px);
+    transform: rotateY(22deg) translateX(16px);
   }
   100% {
-    opacity: 1;
     transform: rotateY(0deg) translateX(0);
   }
 }
 
 @keyframes passportMobileFlipPrev {
   0% {
-    opacity: 0.35;
-    transform: rotateY(-22deg) translateX(-18px);
+    transform: rotateY(-22deg) translateX(-16px);
   }
   100% {
-    opacity: 1;
     transform: rotateY(0deg) translateX(0);
   }
 }

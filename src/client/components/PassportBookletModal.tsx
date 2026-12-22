@@ -458,7 +458,7 @@ export function PassportBookletModal({
 
   /* Page 01: Authentic Japanese / Swiss Editorial Passport Bio Page (Zero SaaS Cards!) */
   const renderBioPage = (pageNum: string) => (
-    <div className="passport-paper relative flex h-full w-full flex-col justify-between overflow-hidden text-[#1C1915]">
+    <div className="passport-paper relative flex h-full min-h-full w-full flex-1 flex-col justify-between overflow-hidden text-[#1C1915]">
       <div className="flex flex-1 flex-col px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
         {/* Official Running Header */}
         <div className="font-mono-tabular flex items-center justify-between border-b border-[#6E624E]/22 pb-1.5 text-[9.5px] font-semibold tracking-[0.14em] text-[#786F5F] uppercase">
@@ -681,7 +681,7 @@ export function PassportBookletModal({
 
   /* Page 02+: Clean Open Engraved Visa Page (Zero clunky dashed SaaS empty cards!) */
   const renderVisaPage = (pageStamps: PassportStampData[], pageNum: string, isFirstVisaPage: boolean) => (
-    <div className="passport-paper relative flex h-full w-full flex-col justify-between overflow-hidden px-5 py-4 text-[#1C1915] sm:px-6 sm:py-5">
+    <div className="passport-paper relative flex h-full min-h-full w-full flex-1 flex-col justify-between overflow-hidden px-5 py-4 text-[#1C1915] sm:px-6 sm:py-5">
       <VisaPageWatermark pageNum={pageNum} />
 
       <div className="relative z-10 flex flex-1 flex-col">
@@ -988,7 +988,7 @@ export function PassportBookletModal({
             <div className="passport-spread-shell relative w-full max-w-[392px] rounded-[12px] bg-[#162030] p-[5px]">
               <div
                 key={`mob-${mobilePage}-${mobileFlipKey}`}
-                className={`min-h-[488px] max-h-[72dvh] overflow-y-auto rounded-[8px] bg-[#F4EFE2] ${
+                className={`flex h-[min(512px,70dvh)] flex-col overflow-y-auto rounded-[8px] bg-[#F4EFE2] ${
                   mobileAnim === 'next'
                     ? 'animate-mobile-next'
                     : mobileAnim === 'prev'
