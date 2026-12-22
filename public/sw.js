@@ -2,7 +2,7 @@
 // Caches the app shell + 9,377-piano baseline dataset so pianists can search
 // and read exact station/exit directions even underground in subways or MRT.
 
-const CACHE_VERSION = 'ppm-v2';
+const CACHE_VERSION = 'ppm-v3';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -88,10 +88,10 @@ self.addEventListener('fetch', (event) => {
 
   if (!isSameOrigin) return;
 
-  // 3. HTML navigation: Network-First, fallback to cached SPA shell offline
+  // 3. HTML navigation: Network-First with ETag revalidation (avoids 10-min stale GitHub Pages cache)
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((fresh) => {
           if (fresh.ok) {
             const copy = fresh.clone();
