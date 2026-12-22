@@ -339,51 +339,62 @@ export async function exportPassportSpreadPng(params: {
   ctx.stroke();
 
   // Warm archival cotton paper open spread
-  ctx.fillStyle = '#F7F3E9';
-  drawRoundedRect(ctx, bx, by, bw, bh, 14);
+  ctx.fillStyle = '#F4EFE2';
+  drawRoundedRect(ctx, bx, by, bw, bh, 12);
   ctx.fill();
 
-  // Subtle dotted passport security grid on paper
-  ctx.fillStyle = 'rgba(23, 22, 20, 0.04)';
-  for (let gx = bx + 28; gx < bx + bw - 20; gx += 24) {
-    for (let gy = by + 28; gy < by + bh - 20; gy += 24) {
-      ctx.fillRect(gx, gy, 1.5, 1.5);
+  // Subtle paper security dot texture
+  ctx.fillStyle = 'rgba(94, 83, 64, 0.045)';
+  for (let gx = bx + 26; gx < bx + bw - 20; gx += 22) {
+    for (let gy = by + 26; gy < by + bh - 20; gy += 22) {
+      ctx.fillRect(gx, gy, 1.4, 1.4);
     }
   }
 
-  // Realistic center spine fold shadow
+  // Delicate musical stave security watermark on right page
   const midX = W / 2;
-  const spineGrad = ctx.createLinearGradient(midX - 44, 0, midX + 44, 0);
-  spineGrad.addColorStop(0, 'rgba(23, 22, 20, 0)');
-  spineGrad.addColorStop(0.45, 'rgba(23, 22, 20, 0.11)');
-  spineGrad.addColorStop(0.5, 'rgba(23, 22, 20, 0.22)');
-  spineGrad.addColorStop(0.55, 'rgba(23, 22, 20, 0.09)');
-  spineGrad.addColorStop(1, 'rgba(23, 22, 20, 0)');
-  ctx.fillStyle = spineGrad;
-  ctx.fillRect(midX - 44, by, 88, bh);
+  ctx.strokeStyle = 'rgba(110, 98, 78, 0.07)';
+  ctx.lineWidth = 1;
+  for (let s = 0; s < 5; s++) {
+    const sy = by + bh * 0.44 + s * 16;
+    ctx.beginPath();
+    ctx.moveTo(midX + 62, sy);
+    ctx.lineTo(bx + bw - 62, sy);
+    ctx.stroke();
+  }
 
-  // LEFT PAGE (Holder Data & World Record)
+  // Realistic curved center spine shadow
+  const spineGrad = ctx.createLinearGradient(midX - 52, 0, midX + 52, 0);
+  spineGrad.addColorStop(0, 'rgba(35, 28, 18, 0)');
+  spineGrad.addColorStop(0.42, 'rgba(35, 28, 18, 0.09)');
+  spineGrad.addColorStop(0.5, 'rgba(35, 28, 18, 0.24)');
+  spineGrad.addColorStop(0.58, 'rgba(35, 28, 18, 0.08)');
+  spineGrad.addColorStop(1, 'rgba(35, 28, 18, 0)');
+  ctx.fillStyle = spineGrad;
+  ctx.fillRect(midX - 52, by, 104, bh);
+
+  // LEFT PAGE (Authentic Passport Bio Page — Hairline Rules, ZERO SaaS Boxes!)
   const lpX = bx + 54;
   const lpW = bw / 2 - 104;
 
-  ctx.fillStyle = '#7A746A';
-  ctx.font = '600 13px "IBM Plex Mono", monospace';
+  ctx.fillStyle = '#7A7162';
+  ctx.font = '600 12px "IBM Plex Mono", monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('PUBLIC PIANO PASSPORT · HOLDER', lpX, by + 52);
+  ctx.fillText('PUBLIC PIANO PASSPORT  ·  P<PPM', lpX, by + 50);
   ctx.textAlign = 'right';
-  ctx.fillText('01', midX - 48, by + 52);
+  ctx.fillText('01', midX - 48, by + 50);
 
-  ctx.strokeStyle = 'rgba(23, 22, 20, 0.12)';
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.22)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(lpX, by + 68);
-  ctx.lineTo(midX - 48, by + 68);
+  ctx.moveTo(lpX, by + 66);
+  ctx.lineTo(midX - 48, by + 66);
   ctx.stroke();
 
   // Editorial Brand Title
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#171614';
-  ctx.font = '600 34px "Newsreader", "Noto Serif TC", Georgia, serif';
+  ctx.fillStyle = '#1C1915';
+  ctx.font = '600 32px "Newsreader", "Noto Serif TC", Georgia, serif';
   ctx.fillText(
     locale === 'zh-TW'
       ? '世界公共鋼琴護照'
@@ -391,27 +402,41 @@ export async function exportPassportSpreadPng(params: {
         ? 'ストリートピアノ旅券'
         : 'Piano Passport',
     lpX,
-    by + 124
+    by + 122
   );
 
-  // Holder Name & Passport No.
-  ctx.fillStyle = '#7A746A';
-  ctx.font = '600 12px "IBM Plex Mono", monospace';
-  ctx.fillText('HOLDER / 持有人', lpX, by + 178);
-  ctx.fillStyle = '#171614';
-  ctx.font = '600 24px "IBM Plex Sans", "Noto Sans TC", sans-serif';
-  ctx.fillText(truncateCanvasText(ctx, holderName, lpW), lpX, by + 210);
+  // Typographic Hairline Bio Fields
+  ctx.fillStyle = '#7A7162';
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  ctx.fillText('HOLDER / 持有人', lpX, by + 172);
+  ctx.fillStyle = '#1C1915';
+  ctx.font = '600 26px "Newsreader", "Noto Serif TC", Georgia, serif';
+  ctx.fillText(truncateCanvasText(ctx, holderName, lpW), lpX, by + 206);
 
-  ctx.fillStyle = '#7A746A';
-  ctx.font = '600 12px "IBM Plex Mono", monospace';
-  ctx.fillText('PASSPORT NO.', lpX, by + 258);
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(lpX, by + 226);
+  ctx.lineTo(lpX + lpW, by + 226);
+  ctx.stroke();
+
+  ctx.fillStyle = '#7A7162';
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  ctx.fillText('PASSPORT NO.', lpX, by + 256);
   ctx.fillStyle = '#B63B25';
   ctx.font = '600 19px "IBM Plex Mono", monospace';
-  ctx.fillText(passportNo, lpX, by + 286);
+  ctx.fillText(passportNo, lpX, by + 284);
 
-  // 3 Architectural KPI Boxes
-  const kpiY = by + 332;
-  const kpiW = (lpW - 24) / 3;
+  // Editorial Ledger Strip (Hairline Dividers, NO rounded SaaS boxes)
+  const kpiY = by + 318;
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.2)';
+  ctx.beginPath();
+  ctx.moveTo(lpX, kpiY);
+  ctx.lineTo(lpX + lpW, kpiY);
+  ctx.moveTo(lpX, kpiY + 98);
+  ctx.lineTo(lpX + lpW, kpiY + 98);
+  ctx.stroke();
+
+  const kpiW = lpW / 3;
   const kpiLabels =
     locale === 'zh-TW'
       ? ['鋼琴', '城市', '國家']
@@ -421,111 +446,118 @@ export async function exportPassportSpreadPng(params: {
   const kpiVals = [stats.pianos, stats.cities, stats.countries];
 
   for (let i = 0; i < 3; i++) {
-    const kx = lpX + i * (kpiW + 12);
-    ctx.fillStyle = '#FCFBF8';
-    drawRoundedRect(ctx, kx, kpiY, kpiW, 102, 10);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(23, 22, 20, 0.14)';
-    ctx.lineWidth = 1;
-    drawRoundedRect(ctx, kx, kpiY, kpiW, 102, 10);
-    ctx.stroke();
+    const kx = lpX + i * kpiW;
+    if (i > 0) {
+      ctx.beginPath();
+      ctx.moveTo(kx, kpiY + 14);
+      ctx.lineTo(kx, kpiY + 84);
+      ctx.stroke();
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7A7162';
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    ctx.fillText(kpiLabels[i], kx + (i > 0 ? 18 : 0), kpiY + 30);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#171614';
+    ctx.fillStyle = '#1C1915';
     ctx.font = '600 36px "IBM Plex Mono", monospace';
-    ctx.fillText(String(kpiVals[i]), kx + kpiW / 2, kpiY + 46);
-
-    ctx.fillStyle = '#7A746A';
-    ctx.font = '500 13px "IBM Plex Sans", "Noto Sans TC", sans-serif';
-    ctx.fillText(kpiLabels[i], kx + kpiW / 2, kpiY + 78);
+    ctx.fillText(String(kpiVals[i]).padStart(2, '0'), kx + (i > 0 ? 18 : 0), kpiY + 74);
   }
 
-  // Country Stamp Strip
+  // Country Endorsements
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#7A746A';
-  ctx.font = '600 12px "IBM Plex Mono", monospace';
-  ctx.fillText('VISITED REGIONS', lpX, kpiY + 148);
+  ctx.fillStyle = '#7A7162';
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  ctx.fillText('VISITED REGIONS', lpX, kpiY + 142);
 
   const visibleCountries = countries.slice(0, 14);
   if (visibleCountries.length === 0) {
-    ctx.fillStyle = '#9C968B';
+    ctx.fillStyle = '#8C8272';
     ctx.font = 'italic 16px "Newsreader", Georgia, serif';
-    ctx.fillText('Ready for your first public piano stamp…', lpX, kpiY + 184);
+    ctx.fillText('Awaiting your first public piano stamp…', lpX, kpiY + 178);
   } else {
     visibleCountries.forEach((cc, idx) => {
       const col = idx % 7;
       const row = Math.floor(idx / 7);
       const cx = lpX + col * 84;
-      const cy = kpiY + 168 + row * 46;
-      ctx.strokeStyle = 'rgba(36, 72, 114, 0.55)';
-      ctx.lineWidth = 1.4;
-      drawRoundedRect(ctx, cx, cy, 72, 34, 6);
+      const cy = kpiY + 162 + row * 44;
+      ctx.strokeStyle = 'rgba(36, 72, 114, 0.52)';
+      ctx.lineWidth = 1.3;
+      drawRoundedRect(ctx, cx, cy, 70, 32, 4);
       ctx.stroke();
       ctx.fillStyle = '#244872';
       ctx.textAlign = 'center';
-      ctx.font = '600 15px "IBM Plex Mono", monospace';
-      ctx.fillText(cc, cx + 36, cy + 22);
+      ctx.font = '600 14px "IBM Plex Mono", monospace';
+      ctx.fillText(cc, cx + 35, cy + 21);
     });
   }
 
-  // Bottom Authentic MRZ Strip on Left Page
+  // Authentic Ivory MRZ Band at Bottom of Bio Page
   const [mrz1, mrz2] = buildMrzLines(holderName, passportNo, stats);
   const mrzY = by + bh - 92;
-  ctx.fillStyle = 'rgba(23, 22, 20, 0.04)';
-  drawRoundedRect(ctx, lpX - 10, mrzY - 22, lpW + 20, 74, 8);
-  ctx.fill();
+  ctx.fillStyle = '#FAF7F0';
+  ctx.fillRect(bx + 20, mrzY - 26, bw / 2 - 44, 86);
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(bx + 20, mrzY - 26);
+  ctx.lineTo(midX - 24, mrzY - 26);
+  ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#53514B';
+  ctx.fillStyle = '#3E3A33';
   ctx.font = '500 14.5px "IBM Plex Mono", monospace';
   ctx.fillText(mrz1, lpX, mrzY + 4);
   ctx.fillText(mrz2, lpX, mrzY + 30);
 
-  // RIGHT PAGE (6-Stamp Visa Page)
+  // RIGHT PAGE (Authentic Open Archival Visa Page — NO Clunky Dashed Boxes!)
   const rpX = midX + 52;
   const rpW = bw / 2 - 104;
   const pageNum = String(pageOffset + 2).padStart(2, '0');
 
-  ctx.fillStyle = '#7A746A';
-  ctx.font = '600 13px "IBM Plex Mono", monospace';
+  ctx.fillStyle = '#7A7162';
+  ctx.font = '600 12px "IBM Plex Mono", monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('VISAS · PIANO STAMPS', rpX, by + 52);
+  ctx.fillText('VISAS  ·  PIANO STAMPS', rpX, by + 50);
   ctx.textAlign = 'right';
-  ctx.fillText(pageNum, bx + bw - 54, by + 52);
+  ctx.fillText(pageNum, bx + bw - 54, by + 50);
 
-  ctx.strokeStyle = 'rgba(23, 22, 20, 0.12)';
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.22)';
   ctx.beginPath();
-  ctx.moveTo(rpX, by + 68);
-  ctx.lineTo(bx + bw - 54, by + 68);
+  ctx.moveTo(rpX, by + 66);
+  ctx.lineTo(bx + bw - 54, by + 66);
   ctx.stroke();
+
+  // Subtle engraved hairline page frame
+  ctx.strokeStyle = 'rgba(94, 83, 64, 0.12)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rpX, by + 84, rpW, bh - 140);
 
   const pageStamps = stamps.slice(pageOffset * 6, pageOffset * 6 + 6);
   const cellW = rpW / 2;
-  const cellH = (bh - 150) / 3;
+  const cellH = (bh - 156) / 3;
 
-  for (let i = 0; i < 6; i++) {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const cellCx = rpX + col * cellW + cellW / 2;
-    const cellCy = by + 96 + row * cellH + cellH / 2;
-    const st = pageStamps[i];
-
-    if (st) {
-      drawCanvasStamp(ctx, st, cellCx, cellCy, cellW - 24, cellH - 22);
-    } else {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(23, 22, 20, 0.11)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([5, 5]);
-      drawRoundedRect(ctx, cellCx - 96, cellCy - 66, 192, 132, 10);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(23, 22, 20, 0.22)';
-      ctx.textAlign = 'center';
-      ctx.font = '500 11px "IBM Plex Mono", monospace';
-      ctx.fillText('NEXT PIANO', cellCx, cellCy + 4);
-      ctx.restore();
-    }
+  if (pageStamps.length === 0) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(94, 83, 64, 0.34)';
+    ctx.font = 'italic 20px "Newsreader", "Noto Serif TC", Georgia, serif';
+    ctx.fillText(
+      locale === 'zh-TW'
+        ? '此頁留白，等待你的下一座公共鋼琴印記'
+        : locale === 'ja'
+          ? '次のストリートピアノのスタンプを待つ余白'
+          : 'Open visa page · awaiting your next public piano',
+      rpX + rpW / 2,
+      by + bh / 2
+    );
+    ctx.restore();
+  } else {
+    pageStamps.forEach((st, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cellCx = rpX + col * cellW + cellW / 2;
+      const cellCy = by + 94 + row * cellH + cellH / 2;
+      drawCanvasStamp(ctx, st, cellCx, cellCy, cellW - 22, cellH - 20);
+    });
   }
 
   // Subtle Watermark at Desk Margin Bottom

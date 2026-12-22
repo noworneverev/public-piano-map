@@ -348,29 +348,265 @@ html.theme-switching *::after {
   outline-offset: 0;
 }
 
-/* Tactile Physical Piano Passport Booklet Surfaces */
+/* Tactile Physical Piano Passport Booklet — Real Buckram, Cotton Paper & 3D Page Physics */
+.passport-stage {
+  perspective: 2000px;
+  perspective-origin: 50% 48%;
+}
+
 .passport-cover {
-  background-color: #1a2230;
+  background-color: #182336;
   background-image:
+    radial-gradient(120% 90% at 24% 12%, rgba(255, 255, 255, 0.055), transparent 60%),
     repeating-linear-gradient(
       0deg,
       rgba(255, 255, 255, 0.018) 0px,
       rgba(255, 255, 255, 0.018) 1px,
-      transparent 1px,
-      transparent 3px
+      rgba(0, 0, 0, 0.04) 1px,
+      rgba(0, 0, 0, 0.04) 2px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.015) 0px,
-      rgba(255, 255, 255, 0.015) 1px,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 1px,
       transparent 1px,
       transparent 3px
+    );
+  box-shadow:
+    0 28px 65px -12px rgba(0, 0, 0, 0.72),
+    0 4px 14px rgba(0, 0, 0, 0.45),
+    inset 14px 0 22px -6px rgba(0, 0, 0, 0.48),
+    inset -1px 0 0 rgba(213, 181, 110, 0.28);
+}
+
+.passport-cover-endpaper {
+  background-color: #1e2a3e;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(213, 181, 110, 0.045) 0px,
+      rgba(213, 181, 110, 0.045) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(213, 181, 110, 0.045) 0px,
+      rgba(213, 181, 110, 0.045) 1px,
+      transparent 1px,
+      transparent 10px
     );
 }
 
 .passport-paper {
-  background-color: #f7f3e9;
-  background-image: radial-gradient(rgba(23, 22, 20, 0.055) 0.75px, transparent 0.75px);
-  background-size: 16px 16px;
+  background-color: #f4efe2;
+  background-image:
+    radial-gradient(100% 100% at 50% 0%, rgba(255, 252, 245, 0.55), transparent 70%),
+    radial-gradient(rgba(94, 83, 64, 0.05) 0.65px, transparent 0.65px);
+  background-size: 100% 100%, 14px 14px;
+}
+
+.passport-foil-text {
+  background: linear-gradient(160deg, #ecd8a4 0%, #c8a253 52%, #e6cf94 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Closed book right-edge stacked paper block */
+.passport-closed-pages {
+  background: repeating-linear-gradient(
+    90deg,
+    #efe9da 0px,
+    #efe9da 1.5px,
+    #d5ccb8 1.5px,
+    #d5ccb8 2.5px
+  );
+  box-shadow: inset 2px 0 4px rgba(23, 22, 20, 0.25);
+}
+
+/* Open spread outer stacked page-edge depth */
+.passport-spread-shell {
+  box-shadow:
+    0 32px 76px -14px rgba(0, 0, 0, 0.72),
+    0 8px 24px -6px rgba(0, 0, 0, 0.45);
+}
+
+.passport-page-stack-left {
+  box-shadow:
+    -3px 0 0 #ebe5d5,
+    -4px 0 0 rgba(23, 22, 20, 0.16),
+    -6px 0 0 #e5decb,
+    -7px 0 0 rgba(23, 22, 20, 0.18);
+}
+
+.passport-page-stack-right {
+  box-shadow:
+    3px 0 0 #ebe5d5,
+    4px 0 0 rgba(23, 22, 20, 0.16),
+    6px 0 0 #e5decb,
+    7px 0 0 rgba(23, 22, 20, 0.18);
+}
+
+/* Realistic cylindrical spine curvature shading */
+.passport-spine-left {
+  background: linear-gradient(
+    to left,
+    rgba(35, 28, 18, 0.19) 0%,
+    rgba(35, 28, 18, 0.08) 18%,
+    rgba(255, 252, 244, 0.12) 48%,
+    transparent 100%
+  );
+}
+
+.passport-spine-right {
+  background: linear-gradient(
+    to right,
+    rgba(35, 28, 18, 0.16) 0%,
+    rgba(35, 28, 18, 0.06) 22%,
+    rgba(255, 252, 244, 0.1) 52%,
+    transparent 100%
+  );
+}
+
+/* 3D Cover Open & Close */
+.passport-cover-hinge {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.passport-cover-hinge:hover {
+  transform: rotateY(-9deg);
+}
+
+/* 3D Physical Turning Leaf Keyframes */
+@keyframes passportLeafForward {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes passportLeafBackward {
+  0% {
+    transform: rotateY(-180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes passportCoverSwingOpen {
+  0% {
+    transform: rotateY(-8deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes passportCoverSwingClose {
+  0% {
+    transform: rotateY(-180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes passportLeafShadow {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes passportMobileFlipNext {
+  0% {
+    opacity: 0.35;
+    transform: rotateY(22deg) translateX(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
+@keyframes passportMobileFlipPrev {
+  0% {
+    opacity: 0.35;
+    transform: rotateY(-22deg) translateX(-18px);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
+.passport-leaf-3d {
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.passport-leaf-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.passport-leaf-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+
+.animate-leaf-forward {
+  animation: passportLeafForward 560ms cubic-bezier(0.36, 0.08, 0.22, 1) forwards;
+}
+
+.animate-leaf-backward {
+  animation: passportLeafBackward 560ms cubic-bezier(0.36, 0.08, 0.22, 1) forwards;
+}
+
+.animate-cover-open {
+  animation: passportCoverSwingOpen 620ms cubic-bezier(0.32, 0.06, 0.22, 1) forwards;
+}
+
+.animate-cover-close {
+  animation: passportCoverSwingClose 580ms cubic-bezier(0.32, 0.06, 0.22, 1) forwards;
+}
+
+.animate-leaf-shadow {
+  animation: passportLeafShadow 560ms ease-in-out forwards;
+}
+
+.animate-mobile-next {
+  transform-origin: left center;
+  animation: passportMobileFlipNext 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mobile-prev {
+  transform-origin: right center;
+  animation: passportMobileFlipPrev 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-leaf-forward,
+  .animate-leaf-backward,
+  .animate-cover-open,
+  .animate-cover-close,
+  .animate-leaf-shadow,
+  .animate-mobile-next,
+  .animate-mobile-prev {
+    animation-duration: 1ms !important;
+  }
 }
 

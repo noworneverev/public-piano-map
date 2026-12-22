@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthUser, Locale, Piano, PianoCheckin } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import {
@@ -11,15 +11,8 @@ import {
   saveCustomHolderName,
   type PassportStampData,
 } from '../lib/passportBooklet';
-import {
-  BookOpenIcon,
-  CloseIcon,
-  DownloadIcon,
-  EditIcon,
-  GoogleMark,
-  PianoKeysMark,
-} from './Icons';
-import { EmptyStampSlot, PassportStamp } from './PassportStamp';
+import { CloseIcon, DownloadIcon, EditIcon, GoogleMark, PianoKeysMark } from './Icons';
+import { PassportInkFilterDefs, PassportStamp } from './PassportStamp';
 
 interface PassportBookletModalProps {
   open: boolean;
@@ -34,6 +27,95 @@ interface PassportBookletModalProps {
   onToast: (message: string) => void;
 }
 
+type BookPhase = 'cover' | 'opening' | 'open' | 'closing';
+
+interface LeafTurn {
+  dir: 'next' | 'prev';
+  from: number;
+  to: number;
+}
+
+/** Authentic engraved musical-stave + compass-ring security watermark printed faintly into each visa page */
+function VisaPageWatermark({ pageNum }: { pageNum: string }) {
+  return (
+    <svg
+      viewBox="0 0 400 520"
+      fill="none"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full text-[#6E624E]"
+    >
+      {/* Subtle double engraved security hairline border */}
+      <rect x="20" y="54" width="360" height="426" stroke="currentColor" strokeWidth="0.6" opacity="0.22" />
+      <rect x="24" y="58" width="352" height="418" stroke="currentColor" strokeWidth="0.4" opacity="0.14" />
+
+      {/* Delicate corner registration L-ticks */}
+      <path
+        d="M28 70V62H36M372 70V62H364M28 464V472H36M372 464V472H364"
+        stroke="currentColor"
+        strokeWidth="0.8"
+        opacity="0.28"
+      />
+
+      {/* Whisper-faint 5-line musical staff across center */}
+      {[232, 244, 256, 268, 280].map((y) => (
+        <line
+          key={y}
+          x1="36"
+          y1={y}
+          x2="364"
+          y2={y}
+          stroke="currentColor"
+          strokeWidth="0.65"
+          opacity="0.11"
+        />
+      ))}
+
+      {/* Concentric engraved compass / soundboard rosette watermark */}
+      <circle cx="200" cy="256" r="88" stroke="currentColor" strokeWidth="0.65" opacity="0.09" />
+      <circle
+        cx="200"
+        cy="256"
+        r="74"
+        stroke="currentColor"
+        strokeWidth="0.55"
+        strokeDasharray="2 4"
+        opacity="0.11"
+      />
+      <circle cx="200" cy="256" r="112" stroke="currentColor" strokeWidth="0.45" opacity="0.06" />
+      <path
+        d="M200 156V176M200 336V356M100 256H120M280 256H300"
+        stroke="currentColor"
+        strokeWidth="0.6"
+        opacity="0.09"
+      />
+
+      {/* Ghosted engraved page number */}
+      <text
+        x="200"
+        y="265"
+        textAnchor="middle"
+        fill="currentColor"
+        opacity="0.055"
+        style={{ fontFamily: 'var(--font-serif)', fontSize: '42px', letterSpacing: '0.08em' }}
+      >
+        {pageNum}
+      </text>
+    </svg>
+  );
+}
+
+/** Minimalist international passport emblem line-mark (classic travel document iconography) */
+function PassportChipMark() {
+  return (
+    <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="24.5" height="14.5" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+      <line x1="1" y1="8" x2="8.8" y2="8" stroke="currentColor" strokeWidth="1.1" />
+      <line x1="17.2" y1="8" x2="25" y2="8" stroke="currentColor" strokeWidth="1.1" />
+      <circle cx="13" cy="8" r="3.6" stroke="currentColor" strokeWidth="1.1" />
+    </svg>
+  );
+}
+
 export function PassportBookletModal({
   open,
   t,
@@ -46,15 +128,21 @@ export function PassportBookletModal({
   onSignInGoogle,
   onToast,
 }: PassportBookletModalProps) {
-  // 'cover' or opened interior pages
-  const [view, setView] = useState<'cover' | 'open'>('cover');
+  const [phase, setPhase] = useState<BookPhase>('cover');
   const [desktopSpread, setDesktopSpread] = useState(0);
-  const [mobilePage, setMobilePage] = useState(0); // 0 = Holder page, 1+ = 6 stamps per page
+  const [leafTurn, setLeafTurn] = useState<LeafTurn | null>(null);
+
+  const [mobilePage, setMobilePage] = useState(0); // 0 = Bio, 1+ = Visa pages
+  const [mobileAnim, setMobileAnim] = useState<'next' | 'prev' | null>(null);
+  const [mobileFlipKey, setMobileFlipKey] = useState(0);
+
   const [customName, setCustomName] = useState(() => getCustomHolderName());
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [exporting, setExporting] = useState(false);
+
   const swipeStartXRef = useRef<number | null>(null);
+  const animTimerRef = useRef<number | null>(null);
 
   const stamps = useMemo(() => buildPassportStamps(checkins, pianoById), [checkins, pianoById]);
 
@@ -94,19 +182,115 @@ export function PassportBookletModal({
     [holderName, passportNo, stats]
   );
 
-  const totalDesktopSpreads =
-    stamps.length <= 6 ? 1 : 1 + Math.ceil((stamps.length - 6) / 12);
-  const totalMobilePages = 1 + Math.max(1, Math.ceil(stamps.length / 6));
+  // Real physical passport always has at least 3 spreads (Pages 01–06) to flip through immediately
+  const totalDesktopSpreads = Math.max(
+    3,
+    stamps.length <= 6 ? 3 : 1 + Math.ceil((stamps.length - 6) / 12)
+  );
+  const totalMobilePages = Math.max(4, 1 + Math.ceil(stamps.length / 6));
 
-  // Reset pagination cleanly on reopen
+  const clearAnimTimer = useCallback(() => {
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+  }, []);
+
+  // Reset cleanly on open
   useEffect(() => {
     if (open) {
-      setView('cover');
+      clearAnimTimer();
+      setPhase('cover');
       setDesktopSpread(0);
+      setLeafTurn(null);
       setMobilePage(0);
+      setMobileAnim(null);
       setEditingName(false);
     }
-  }, [open]);
+    return clearAnimTimer;
+  }, [open, clearAnimTimer]);
+
+  const openCover = useCallback(() => {
+    if (phase !== 'cover') return;
+    clearAnimTimer();
+    setPhase('opening');
+    setMobilePage(0);
+    setMobileAnim('next');
+    setMobileFlipKey((k) => k + 1);
+    animTimerRef.current = window.setTimeout(() => {
+      setPhase('open');
+      animTimerRef.current = null;
+    }, 620);
+  }, [phase, clearAnimTimer]);
+
+  const closeToCover = useCallback(() => {
+    if (phase !== 'open' || leafTurn) return;
+    clearAnimTimer();
+    setPhase('closing');
+    animTimerRef.current = window.setTimeout(() => {
+      setPhase('cover');
+      setDesktopSpread(0);
+      setMobilePage(0);
+      animTimerRef.current = null;
+    }, 580);
+  }, [phase, leafTurn, clearAnimTimer]);
+
+  const turnDesktopNext = useCallback(() => {
+    if (phase === 'cover') {
+      openCover();
+      return;
+    }
+    if (phase !== 'open' || leafTurn || desktopSpread >= totalDesktopSpreads - 1) return;
+    const to = desktopSpread + 1;
+    clearAnimTimer();
+    setLeafTurn({ dir: 'next', from: desktopSpread, to });
+    animTimerRef.current = window.setTimeout(() => {
+      setDesktopSpread(to);
+      setLeafTurn(null);
+      animTimerRef.current = null;
+    }, 560);
+  }, [phase, leafTurn, desktopSpread, totalDesktopSpreads, openCover, clearAnimTimer]);
+
+  const turnDesktopPrev = useCallback(() => {
+    if (phase !== 'open' || leafTurn) return;
+    if (desktopSpread === 0) {
+      closeToCover();
+      return;
+    }
+    const to = desktopSpread - 1;
+    clearAnimTimer();
+    setLeafTurn({ dir: 'prev', from: desktopSpread, to });
+    animTimerRef.current = window.setTimeout(() => {
+      setDesktopSpread(to);
+      setLeafTurn(null);
+      animTimerRef.current = null;
+    }, 560);
+  }, [phase, leafTurn, desktopSpread, closeToCover, clearAnimTimer]);
+
+  const turnMobileNext = useCallback(() => {
+    if (phase === 'cover') {
+      setPhase('open');
+      setMobilePage(0);
+      setMobileAnim('next');
+      setMobileFlipKey((k) => k + 1);
+      return;
+    }
+    if (mobilePage >= totalMobilePages - 1) return;
+    setMobilePage((p) => p + 1);
+    setMobileAnim('next');
+    setMobileFlipKey((k) => k + 1);
+  }, [phase, mobilePage, totalMobilePages]);
+
+  const turnMobilePrev = useCallback(() => {
+    if (phase !== 'open') return;
+    if (mobilePage === 0) {
+      setPhase('cover');
+      return;
+    }
+    setMobilePage((p) => p - 1);
+    setMobileAnim('prev');
+    setMobileFlipKey((k) => k + 1);
+  }, [phase, mobilePage]);
 
   // Keyboard navigation: Escape closes, Left/Right flips pages
   useEffect(() => {
@@ -114,35 +298,24 @@ export function PassportBookletModal({
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      const isMobile = window.innerWidth < 768;
 
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (view === 'cover') {
-          setView('open');
-        } else {
-          setDesktopSpread((s) => Math.min(totalDesktopSpreads - 1, s + 1));
-          setMobilePage((p) => Math.min(totalMobilePages - 1, p + 1));
-        }
+        if (isMobile) turnMobileNext();
+        else turnDesktopNext();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (view === 'open') {
-          const isMobile = window.innerWidth < 768;
-          if (isMobile) {
-            if (mobilePage === 0) setView('cover');
-            else setMobilePage((p) => Math.max(0, p - 1));
-          } else {
-            if (desktopSpread === 0) setView('cover');
-            else setDesktopSpread((s) => Math.max(0, s - 1));
-          }
-        }
+        if (isMobile) turnMobilePrev();
+        else turnDesktopPrev();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, view, desktopSpread, mobilePage, totalDesktopSpreads, totalMobilePages, onClose]);
+  }, [open, onClose, turnDesktopNext, turnDesktopPrev, turnMobileNext, turnMobilePrev]);
 
   if (!open) return null;
 
@@ -188,178 +361,292 @@ export function PassportBookletModal({
     onSelectPiano(stamp.piano);
   };
 
-  const handlePrevDesktop = () => {
-    if (view === 'open' && desktopSpread === 0) setView('cover');
-    else setDesktopSpread((s) => Math.max(0, s - 1));
+  const getStampsForSpreadSide = (spreadIdx: number, side: 'left' | 'right'): PassportStampData[] => {
+    if (spreadIdx === 0) {
+      return side === 'right' ? stamps.slice(0, 6) : [];
+    }
+    const base = 6 + (spreadIdx - 1) * 12;
+    return side === 'left' ? stamps.slice(base, base + 6) : stamps.slice(base + 6, base + 12);
   };
 
-  const handleNextDesktop = () => {
-    if (view === 'cover') setView('open');
-    else setDesktopSpread((s) => Math.min(totalDesktopSpreads - 1, s + 1));
-  };
+  /* Authentic Hardcover Buckram Cover Face (Zero SaaS pills or buttons!) */
+  const renderCoverFace = (interactive = false) => (
+    <div
+      className={`passport-cover relative flex h-full w-full flex-col justify-between overflow-hidden rounded-r-[14px] rounded-l-[4px] p-7 text-[#E8D5A7] select-none sm:p-8 ${
+        interactive ? 'cursor-pointer' : ''
+      }`}
+    >
+      {/* Left Stitched Binding Hinge Groove */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-3.5 w-px bg-[#D5B56E]/22"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-4 w-px bg-black/35"
+      />
 
-  const handlePrevMobile = () => {
-    if (view === 'open' && mobilePage === 0) setView('cover');
-    else setMobilePage((p) => Math.max(0, p - 1));
-  };
+      {/* Subtle Debossed Gold Hairline Frame */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-3.5 left-6 rounded-r-[10px] rounded-l-[2px] border border-[#D5B56E]/28"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-[18px] left-[28px] rounded-r-[8px] rounded-l-[1px] border border-[#D5B56E]/14"
+      />
 
-  const handleNextMobile = () => {
-    if (view === 'cover') setView('open');
-    else setMobilePage((p) => Math.min(totalMobilePages - 1, p + 1));
-  };
+      {/* Top Foil Typography */}
+      <div className="relative z-10 pl-2.5 text-center">
+        <div className="font-mono-tabular text-[9.5px] font-semibold tracking-[0.28em] text-[#D5B56E]/90 uppercase">
+          PUBLIC PIANO ATLAS
+        </div>
+        <div className="mt-1.5 text-[11px] tracking-[0.2em] text-[#E6D3A3]/70">
+          {t.bookletCoverSubtitle}
+        </div>
+      </div>
 
-  // Compute stamps shown on Desktop spread
-  const desktopLeftStamps =
-    desktopSpread === 0
-      ? []
-      : stamps.slice(6 + (desktopSpread - 1) * 12, 12 + (desktopSpread - 1) * 12);
-  const desktopRightStamps =
-    desktopSpread === 0
-      ? stamps.slice(0, 6)
-      : stamps.slice(12 + (desktopSpread - 1) * 12, 18 + (desktopSpread - 1) * 12);
+      {/* Center Foil-Stamped Emblem & Classic Serif Title */}
+      <div className="relative z-10 flex flex-col items-center pl-2.5 text-center">
+        <div className="relative flex h-24 w-24 items-center justify-center">
+          {/* Fine Compass / Rosette Outer Ring */}
+          <svg
+            viewBox="0 0 100 100"
+            fill="none"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full text-[#D5B56E]"
+          >
+            <circle cx="50" cy="50" r="46" stroke="currentColor" strokeWidth="0.9" opacity="0.65" />
+            <circle
+              cx="50"
+              cy="50"
+              r="41"
+              stroke="currentColor"
+              strokeWidth="0.6"
+              strokeDasharray="1.5 2.5"
+              opacity="0.55"
+            />
+            <path
+              d="M50 2V9M50 91V98M2 50H9M91 50H98"
+              stroke="currentColor"
+              strokeWidth="0.9"
+              opacity="0.7"
+            />
+          </svg>
+          <PianoKeysMark size={38} className="text-[#E6CF94]" />
+        </div>
 
-  // Compute stamps shown on Mobile page (when mobilePage >= 1)
-  const mobileStamps =
-    mobilePage === 0 ? [] : stamps.slice((mobilePage - 1) * 6, mobilePage * 6);
+        <h2 className="font-editorial passport-foil-text mt-5 text-[27px] leading-none font-medium tracking-[0.14em]">
+          PASSPORT
+        </h2>
+        <div className="font-mono-tabular mt-2.5 text-[10px] tracking-[0.22em] text-[#D5B56E]/75 uppercase">
+          {passportNo}
+        </div>
+      </div>
 
-  const renderHolderPage = (pageNum: string) => (
-    <div className="passport-paper flex h-full flex-col justify-between p-5 text-[#171614] sm:p-6">
-      <div>
-        {/* Page Running Header */}
-        <div className="font-mono-tabular flex items-center justify-between border-b border-[#171614]/12 pb-2 text-[10px] font-semibold tracking-[0.12em] text-[#7A746A] uppercase">
-          <span>PUBLIC PIANO PASSPORT</span>
+      {/* Bottom Classic Passport Chip Icon & Subtle Holder Inscription */}
+      <div className="relative z-10 flex flex-col items-center gap-3 pl-2.5 text-center">
+        <div className="max-w-full truncate text-[11px] tracking-[0.14em] text-[#E6D3A3]/65 uppercase">
+          {holderName}
+        </div>
+        <div className="text-[#D5B56E]/70">
+          <PassportChipMark />
+        </div>
+      </div>
+    </div>
+  );
+
+  /* Page 01: Authentic Japanese / Swiss Editorial Passport Bio Page (Zero SaaS Cards!) */
+  const renderBioPage = (pageNum: string) => (
+    <div className="passport-paper relative flex h-full w-full flex-col justify-between overflow-hidden text-[#1C1915]">
+      <div className="flex flex-1 flex-col px-5 pt-4 pb-3 sm:px-6 sm:pt-5">
+        {/* Official Running Header */}
+        <div className="font-mono-tabular flex items-center justify-between border-b border-[#6E624E]/22 pb-1.5 text-[9.5px] font-semibold tracking-[0.14em] text-[#786F5F] uppercase">
+          <span>PUBLIC PIANO PASSPORT · P&lt;PPM</span>
           <span>{pageNum}</span>
         </div>
 
-        {/* Title + Holder Identity */}
-        <div className="mt-4 flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="font-mono-tabular text-[9.5px] font-semibold tracking-[0.12em] text-[#7A746A] uppercase">
-              {t.bookletHolderLabel}
-            </div>
-
-            {editingName ? (
-              <form onSubmit={handleSaveName} className="mt-1 flex items-center gap-1.5">
-                <input
-                  type="text"
-                  autoFocus
-                  maxLength={32}
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder={t.bookletDefaultHolder}
-                  className="w-full rounded border border-[#171614]/25 bg-white px-2 py-1 text-[16px] text-[#171614] md:text-[13.5px]"
+        {/* Two-Column Passport Bio Layout: Portrait Frame + Hairline Fields */}
+        <div className="mt-4 flex items-start gap-4">
+          {/* Portrait / Crest Frame with Overlapping Security Seal */}
+          <div className="relative shrink-0">
+            <div className="relative flex h-[92px] w-[74px] items-center justify-center overflow-hidden border border-[#6E624E]/30 bg-[#EAE3D2]">
+              {user?.photoUrl ? (
+                <img
+                  src={user.photoUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover contrast-[1.03] saturate-[0.88]"
                 />
-                <button
-                  type="submit"
-                  className="shrink-0 rounded bg-[#171614] px-2.5 py-1 text-[11.5px] font-medium text-[#F7F3E9]"
-                >
-                  {t.saveChanges}
-                </button>
-              </form>
-            ) : (
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <span className="font-editorial truncate text-[21px] leading-tight font-semibold text-[#171614]">
-                  {holderName}
-                </span>
-                {!user && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNameDraft(customName);
-                      setEditingName(true);
-                    }}
-                    title={t.bookletEditHolder}
-                    aria-label={t.bookletEditHolder}
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#7A746A] transition hover:bg-[#171614]/8 hover:text-[#171614]"
-                  >
-                    <EditIcon size={12.5} />
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-              <span className="font-mono-tabular font-semibold tracking-[0.06em] text-[#B63B25]">
-                {passportNo}
-              </span>
-              {user ? (
-                <span className="inline-flex items-center gap-1 text-[#1E6044]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  <span>{t.syncedCloud}</span>
-                </span>
               ) : (
-                <button
-                  type="button"
-                  onClick={onSignInGoogle}
-                  className="inline-flex items-center gap-1 font-medium text-[#53514B] underline decoration-[#171614]/25 underline-offset-2 hover:text-[#171614]"
-                >
-                  <GoogleMark size={11.5} />
-                  <span>{t.signInGoogle}</span>
-                </button>
+                <PianoKeysMark size={28} className="text-[#8B3826]/75" />
               )}
             </div>
+            {/* Authentic overlapping passport seal ring */}
+            <svg
+              viewBox="0 0 40 40"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-2.5 -bottom-2.5 h-9 w-9 text-[#244872]/55"
+            >
+              <circle cx="20" cy="20" r="16" stroke="currentColor" strokeWidth="1" />
+              <circle
+                cx="20"
+                cy="20"
+                r="12"
+                stroke="currentColor"
+                strokeWidth="0.7"
+                strokeDasharray="2 2"
+              />
+              <text
+                x="20"
+                y="22.5"
+                textAnchor="middle"
+                fill="currentColor"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: '7px', fontWeight: 700 }}
+              >
+                PPM
+              </text>
+            </svg>
           </div>
 
-          {/* Holder Emblem or Google Photo */}
-          {user?.photoUrl ? (
-            <img
-              src={user.photoUrl}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-14 w-14 shrink-0 rounded-md border border-[#171614]/15 object-cover shadow-xs"
-            />
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md border border-[#171614]/15 bg-[#EFEAE0] text-[#B63B25]">
-              <PianoKeysMark size={26} />
+          {/* Crisp Hairline Bio Data Column */}
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="border-b border-[#6E624E]/16 pb-2">
+              <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.12em] text-[#837968] uppercase">
+                {t.bookletHolderLabel}
+              </div>
+
+              {editingName ? (
+                <form onSubmit={handleSaveName} className="mt-1 flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    maxLength={32}
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    placeholder={t.bookletDefaultHolder}
+                    className="w-full border-b border-[#1C1915]/50 bg-transparent py-0.5 text-[16px] text-[#1C1915] focus:outline-none md:text-[13.5px]"
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 rounded-xs bg-[#1C1915] px-2 py-0.5 text-[11px] font-medium text-[#F4EFE2]"
+                  >
+                    {t.saveChanges}
+                  </button>
+                </form>
+              ) : (
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span className="font-editorial truncate text-[20px] leading-tight font-semibold text-[#1C1915]">
+                    {holderName}
+                  </span>
+                  {!user && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNameDraft(customName);
+                        setEditingName(true);
+                      }}
+                      title={t.bookletEditHolder}
+                      aria-label={t.bookletEditHolder}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[#837968] transition hover:bg-[#1C1915]/8 hover:text-[#1C1915]"
+                    >
+                      <EditIcon size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-          )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.1em] text-[#837968] uppercase">
+                  PASSPORT NO.
+                </div>
+                <div className="font-mono-tabular mt-0.5 text-[12px] font-semibold tracking-[0.06em] text-[#A83622]">
+                  {passportNo}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.1em] text-[#837968] uppercase">
+                  STATUS
+                </div>
+                <div className="mt-0.5 text-[11px]">
+                  {user ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-[#1E6044]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      <span className="truncate">{t.syncedCloud}</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onSignInGoogle}
+                      className="inline-flex items-center gap-1 font-medium text-[#534B3F] underline decoration-[#6E624E]/35 underline-offset-2 hover:text-[#1C1915]"
+                    >
+                      <GoogleMark size={11} />
+                      <span className="truncate">{t.signInGoogle}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* 3 Architectural KPI Counters */}
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-md border border-[#171614]/12 bg-[#FCFBF7] py-2.5">
-            <div className="font-mono-tabular text-[22px] leading-none font-semibold text-[#171614]">
-              {stats.pianos}
+        {/* Hairline Typographic Record Ledger (Zero rounded SaaS metric boxes!) */}
+        <div className="mt-4 grid grid-cols-3 divide-x divide-[#6E624E]/20 border-y border-[#6E624E]/22 py-2.5">
+          <div className="pr-2">
+            <div className="font-mono-tabular text-[8.5px] tracking-[0.1em] text-[#837968] uppercase">
+              {t.statPianos}
             </div>
-            <div className="mt-1 text-[10.5px] text-[#7A746A]">{t.statPianos}</div>
+            <div className="font-mono-tabular mt-0.5 text-[22px] leading-none font-semibold text-[#1C1915]">
+              {String(stats.pianos).padStart(2, '0')}
+            </div>
           </div>
-          <div className="rounded-md border border-[#171614]/12 bg-[#FCFBF7] py-2.5">
-            <div className="font-mono-tabular text-[22px] leading-none font-semibold text-[#171614]">
-              {stats.cities}
+          <div className="px-3">
+            <div className="font-mono-tabular text-[8.5px] tracking-[0.1em] text-[#837968] uppercase">
+              {t.statCities}
             </div>
-            <div className="mt-1 text-[10.5px] text-[#7A746A]">{t.statCities}</div>
+            <div className="font-mono-tabular mt-0.5 text-[22px] leading-none font-semibold text-[#1C1915]">
+              {String(stats.cities).padStart(2, '0')}
+            </div>
           </div>
-          <div className="rounded-md border border-[#171614]/12 bg-[#FCFBF7] py-2.5">
-            <div className="font-mono-tabular text-[22px] leading-none font-semibold text-[#171614]">
-              {stats.countries}
+          <div className="pl-3">
+            <div className="font-mono-tabular text-[8.5px] tracking-[0.1em] text-[#837968] uppercase">
+              {t.statCountries}
             </div>
-            <div className="mt-1 text-[10.5px] text-[#7A746A]">{t.statCountries}</div>
+            <div className="font-mono-tabular mt-0.5 text-[22px] leading-none font-semibold text-[#1C1915]">
+              {String(stats.countries).padStart(2, '0')}
+            </div>
           </div>
         </div>
 
-        {/* Issue / Latest Play Dates */}
-        <div className="mt-3.5 grid grid-cols-2 gap-3 border-y border-[#171614]/10 py-2.5 text-[11px]">
+        {/* Dates & Visited Country Codes */}
+        <div className="mt-3 grid grid-cols-2 gap-3 border-b border-[#6E624E]/16 pb-2.5">
           <div>
-            <div className="font-mono-tabular text-[9.5px] tracking-[0.08em] text-[#7A746A] uppercase">
+            <div className="font-mono-tabular text-[8.5px] tracking-[0.1em] text-[#837968] uppercase">
               {t.bookletFirstPlay}
             </div>
-            <div className="font-mono-tabular mt-0.5 font-medium text-[#171614]">{firstDate}</div>
+            <div className="font-mono-tabular mt-0.5 text-[11.5px] font-medium text-[#1C1915]">
+              {firstDate}
+            </div>
           </div>
           <div>
-            <div className="font-mono-tabular text-[9.5px] tracking-[0.08em] text-[#7A746A] uppercase">
+            <div className="font-mono-tabular text-[8.5px] tracking-[0.1em] text-[#837968] uppercase">
               {t.bookletLatestPlay}
             </div>
-            <div className="font-mono-tabular mt-0.5 font-medium text-[#171614]">{latestDate}</div>
+            <div className="font-mono-tabular mt-0.5 text-[11.5px] font-medium text-[#1C1915]">
+              {latestDate}
+            </div>
           </div>
         </div>
 
-        {/* Visited Region Code Stamps */}
-        <div className="mt-3.5">
-          <div className="font-mono-tabular text-[9.5px] font-semibold tracking-[0.1em] text-[#7A746A] uppercase">
+        <div className="mt-3 flex-1">
+          <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.12em] text-[#837968] uppercase">
             {t.bookletVisitedRegions}
           </div>
           {countries.length === 0 ? (
-            <p className="mt-1.5 text-[12px] leading-relaxed text-[#7A746A]">
+            <p className="font-editorial mt-1.5 text-[12.5px] leading-relaxed italic text-[#7A7162]">
               {t.passportEmptyHint}
             </p>
           ) : (
@@ -367,13 +654,13 @@ export function PassportBookletModal({
               {countries.slice(0, 12).map((cc) => (
                 <span
                   key={cc}
-                  className="font-mono-tabular rounded border border-[#244872]/45 bg-[#244872]/[0.06] px-2 py-0.5 text-[11px] font-semibold tracking-[0.08em] text-[#244872]"
+                  className="font-mono-tabular rounded-xs border border-[#244872]/45 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-[#244872] mix-blend-multiply"
                 >
                   {cc}
                 </span>
               ))}
               {countries.length > 12 && (
-                <span className="font-mono-tabular rounded border border-[#171614]/15 px-2 py-0.5 text-[11px] text-[#7A746A]">
+                <span className="font-mono-tabular px-1 py-0.5 text-[10.5px] text-[#786F5F]">
                   +{countries.length - 12}
                 </span>
               )}
@@ -382,9 +669,9 @@ export function PassportBookletModal({
         </div>
       </div>
 
-      {/* Authentic Machine-Readable Zone (MRZ) */}
-      <div className="mt-4 rounded bg-[#171614]/[0.045] px-2.5 py-2">
-        <div className="font-mono-tabular overflow-hidden text-[9.5px] leading-[1.45] tracking-[0.06em] whitespace-nowrap text-[#53514B] sm:text-[10px]">
+      {/* Authentic ICAO-Style Machine-Readable Zone Strip on Ivory Stock */}
+      <div className="border-t border-dashed border-[#6E624E]/24 bg-[#FAF7EF] px-5 py-2.5 sm:px-6">
+        <div className="font-mono-tabular overflow-hidden text-[9px] leading-[1.5] tracking-[0.06em] whitespace-nowrap text-[#3A352E] sm:text-[9.5px]">
           <div>{mrz1}</div>
           <div>{mrz2}</div>
         </div>
@@ -392,34 +679,70 @@ export function PassportBookletModal({
     </div>
   );
 
-  const renderStampGridPage = (pageStamps: PassportStampData[], pageNum: string) => (
-    <div className="passport-paper flex h-full flex-col justify-between p-5 text-[#171614] sm:p-6">
-      <div className="flex flex-1 flex-col">
-        {/* Page Running Header */}
-        <div className="font-mono-tabular flex items-center justify-between border-b border-[#171614]/12 pb-2 text-[10px] font-semibold tracking-[0.12em] text-[#7A746A] uppercase">
+  /* Page 02+: Clean Open Engraved Visa Page (Zero clunky dashed SaaS empty cards!) */
+  const renderVisaPage = (pageStamps: PassportStampData[], pageNum: string, isFirstVisaPage: boolean) => (
+    <div className="passport-paper relative flex h-full w-full flex-col justify-between overflow-hidden px-5 py-4 text-[#1C1915] sm:px-6 sm:py-5">
+      <VisaPageWatermark pageNum={pageNum} />
+
+      <div className="relative z-10 flex flex-1 flex-col">
+        {/* Engraved Header */}
+        <div className="font-mono-tabular flex items-center justify-between pb-1.5 text-[9.5px] font-semibold tracking-[0.14em] text-[#786F5F] uppercase">
           <span>{t.bookletVisasHeader}</span>
           <span>{pageNum}</span>
         </div>
 
-        {/* 2×3 Passport Stamp Matrix */}
-        <div className="mt-4 grid flex-1 grid-cols-2 place-items-center gap-3 sm:gap-3.5">
-          {Array.from({ length: 6 }).map((_, idx) => {
-            const st = pageStamps[idx];
-            return st ? (
+        {/* Open Breathable Visa Space */}
+        {pageStamps.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+            {isFirstVisaPage && (
+              <p className="font-editorial max-w-[230px] text-[13px] leading-relaxed italic text-[#7A7162]/85">
+                {t.passportEmptyHint}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-4 grid flex-1 grid-cols-2 grid-rows-3 place-items-center gap-2.5 px-1 sm:gap-3">
+            {pageStamps.map((st) => (
               <PassportStamp key={st.checkin.id} stamp={st} onClick={() => handleStampClick(st)} />
-            ) : (
-              <EmptyStampSlot key={`empty-${pageNum}-${idx}`} label={t.bookletEmptySlot} />
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="font-mono-tabular mt-3 flex items-center justify-between text-[9.5px] tracking-[0.08em] text-[#7A746A]/80 uppercase">
-        <span>{t.bookletStampTapHint}</span>
-        <span>PUBLIC PIANO MAP</span>
+      <div className="font-mono-tabular relative z-10 mt-2 flex items-center justify-between text-[8.5px] tracking-[0.12em] text-[#837968]/75 uppercase">
+        <span>{pageStamps.length > 0 ? t.bookletStampTapHint : 'PUBLIC PIANO ATLAS'}</span>
+        <span>PAGE {pageNum}</span>
       </div>
     </div>
   );
+
+  const renderSpreadPage = (spreadIdx: number, side: 'left' | 'right') => {
+    const pageNum = String(spreadIdx * 2 + (side === 'left' ? 1 : 2)).padStart(2, '0');
+    if (spreadIdx === 0 && side === 'left') {
+      return renderBioPage(pageNum);
+    }
+    const pageStamps = getStampsForSpreadSide(spreadIdx, side);
+    return renderVisaPage(pageStamps, pageNum, spreadIdx === 0 && side === 'right');
+  };
+
+  // Determine visible base pages for desktop during 3D leaf turning
+  const baseLeftSpread = leafTurn
+    ? leafTurn.dir === 'next'
+      ? leafTurn.from
+      : leafTurn.to
+    : desktopSpread;
+  const baseRightSpread = leafTurn
+    ? leafTurn.dir === 'next'
+      ? leafTurn.to
+      : leafTurn.from
+    : desktopSpread;
+
+  const currentShownSpread = leafTurn ? leafTurn.to : desktopSpread;
+  const canTurnDesktopNext = phase === 'cover' || (phase === 'open' && desktopSpread < totalDesktopSpreads - 1);
+  const canTurnDesktopPrev = phase === 'open';
+
+  const mobileStamps =
+    mobilePage === 0 ? [] : stamps.slice((mobilePage - 1) * 6, mobilePage * 6);
 
   return (
     <div
@@ -427,18 +750,17 @@ export function PassportBookletModal({
       aria-modal="true"
       aria-label={t.bookletTitle}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d0f13]/80 p-3 backdrop-blur-xs sm:p-5"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0c0e12]/84 p-3 backdrop-blur-xs sm:p-5"
     >
-      {/* Top Minimal Floating Toolbar */}
+      <PassportInkFilterDefs />
+
+      {/* Ultra-Restrained Desk Top Bar */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="mb-3 flex w-full max-w-[880px] items-center justify-between gap-2 text-[#F7F3E9]"
+        className="mb-3 flex w-full max-w-[880px] items-center justify-between gap-2 text-[#E8E2D5]"
       >
-        <div className="flex items-center gap-2">
-          <BookOpenIcon size={16} className="text-[#C9A45C]" />
-          <span className="font-editorial text-[15px] font-medium tracking-[-0.01em]">
-            {t.bookletTitle}
-          </span>
+        <div className="font-mono-tabular text-[11px] tracking-[0.14em] text-[#E8E2D5]/75 uppercase">
+          {t.bookletTitle}
         </div>
 
         <div className="flex items-center gap-2">
@@ -446,9 +768,9 @@ export function PassportBookletModal({
             type="button"
             disabled={exporting}
             onClick={handleExportPng}
-            className="flex h-8 items-center gap-1.5 rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 px-2.5 text-[12px] font-medium text-[#F7F3E9] transition hover:bg-[#F7F3E9]/18 disabled:opacity-50"
+            className="flex h-8 items-center gap-1.5 rounded border border-[#E8E2D5]/18 bg-[#E8E2D5]/8 px-2.5 text-[11.5px] font-medium text-[#E8E2D5] transition hover:bg-[#E8E2D5]/16 disabled:opacity-50"
           >
-            <DownloadIcon size={13.5} />
+            <DownloadIcon size={13} />
             <span>{exporting ? t.saving : t.bookletExportPng}</span>
           </button>
 
@@ -456,14 +778,14 @@ export function PassportBookletModal({
             type="button"
             onClick={onClose}
             aria-label={t.closeDrawer}
-            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 text-[#F7F3E9] transition hover:bg-[#F7F3E9]/20"
+            className="flex h-8 w-8 items-center justify-center rounded border border-[#E8E2D5]/18 bg-[#E8E2D5]/8 text-[#E8E2D5] transition hover:bg-[#E8E2D5]/18"
           >
-            <CloseIcon size={15} />
+            <CloseIcon size={14.5} />
           </button>
         </div>
       </div>
 
-      {/* BOOKLET STAGE */}
+      {/* PHYSICAL 3D BOOK STAGE */}
       <div
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => {
@@ -474,181 +796,293 @@ export function PassportBookletModal({
           const endX = e.changedTouches[0]?.clientX ?? swipeStartXRef.current;
           const dx = endX - swipeStartXRef.current;
           swipeStartXRef.current = null;
-          if (Math.abs(dx) < 42) return;
-          if (dx < 0) handleNextMobile();
-          else handlePrevMobile();
+          if (Math.abs(dx) < 40) return;
+          if (dx < 0) turnMobileNext();
+          else turnMobilePrev();
         }}
-        className="flex w-full max-w-[880px] flex-col items-center"
+        className="passport-stage flex w-full max-w-[880px] flex-col items-center"
       >
-        {view === 'cover' ? (
-          /* CLOSED TACTILE PASSPORT COVER */
-          <button
-            type="button"
-            onClick={() => setView('open')}
-            className="passport-cover group relative flex aspect-[0.72/1] w-full max-w-[356px] flex-col justify-between overflow-hidden rounded-r-2xl rounded-l-md border border-[#C9A45C]/45 p-7 text-left text-[#E8D5A7] shadow-[0_24px_60px_rgba(0,0,0,0.65),inset_12px_0_24px_rgba(0,0,0,0.35)] transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_70px_rgba(0,0,0,0.75)] sm:max-w-[376px] sm:p-8"
+        {/* ================= DESKTOP TRUE 3D BOOK (md+) ================= */}
+        <div className="hidden w-full justify-center md:flex">
+          <div
+            style={{
+              transform:
+                phase === 'cover' || phase === 'closing' ? 'translateX(-25%)' : 'translateX(0%)',
+              transition: 'transform 600ms cubic-bezier(0.32, 0.06, 0.22, 1)',
+            }}
+            className="relative aspect-[1.46/1] w-full max-w-[860px]"
           >
-            {/* Left Stitched Book Spine Groove */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-3.5 w-px bg-[#C9A45C]/20"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-3.5 bg-gradient-to-r from-black/40 to-transparent"
-            />
+            {/* CLOSED COVER RESTING STATE */}
+            {phase === 'cover' && (
+              <div className="absolute inset-y-0 left-1/2 w-1/2">
+                {/* Realistic Layered Paper Block Peeking Along Right Edge */}
+                <div
+                  aria-hidden="true"
+                  className="passport-closed-pages absolute inset-y-[7px] -right-[7px] w-[10px] rounded-r-[4px]"
+                />
+                {/* Interactive Hinged Front Cover (gently lifts -9deg on hover!) */}
+                <button
+                  type="button"
+                  onClick={openCover}
+                  aria-label={t.bookletOpenAction}
+                  className="passport-cover-hinge block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D5B56E]"
+                >
+                  {renderCoverFace(true)}
+                </button>
+              </div>
+            )}
 
-            {/* Inner Gold Hairline Frame */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-3.5 left-6 rounded-r-xl rounded-l-sm border border-[#C9A45C]/32"
-            />
-
-            {/* Top Foil Header */}
-            <div className="relative z-10 pl-3 text-center">
-              <div className="font-mono-tabular text-[10px] font-semibold tracking-[0.26em] text-[#C9A45C] uppercase">
-                PUBLIC PIANO MAP
-              </div>
-              <div className="mt-1 text-[11px] tracking-[0.14em] text-[#E8D5A7]/70">
-                {t.bookletCoverSubtitle}
-              </div>
-            </div>
-
-            {/* Center Gold Embossed Crest */}
-            <div className="relative z-10 flex flex-col items-center pl-3 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full border border-[#C9A45C]/55 bg-[#C9A45C]/[0.07] shadow-[inset_0_0_0_4px_rgba(201,164,92,0.12)]">
-                <PianoKeysMark size={38} className="text-[#DEC07D]" />
-              </div>
-
-              <h2 className="font-editorial mt-5 text-[25px] leading-tight font-medium tracking-[0.04em] text-[#F1DFB4]">
-                PASSPORT
-              </h2>
-              <div className="font-mono-tabular mt-1.5 text-[11px] tracking-[0.16em] text-[#C9A45C]/90 uppercase">
-                {passportNo}
-              </div>
-
-              <div className="mt-4 inline-flex items-center gap-3 rounded-full border border-[#C9A45C]/30 bg-black/20 px-3.5 py-1 text-[11px] text-[#E8D5A7]">
-                <span className="font-mono-tabular">
-                  {stats.pianos} {t.statPianos}
-                </span>
-                <span className="text-[#C9A45C]/50">·</span>
-                <span className="font-mono-tabular">
-                  {stats.countries} {t.statCountries}
-                </span>
-              </div>
-            </div>
-
-            {/* Bottom Holder & Open Prompt */}
-            <div className="relative z-10 pl-3 text-center">
-              <div className="truncate text-[12px] font-medium tracking-[0.06em] text-[#F1DFB4]/90">
-                {holderName}
-              </div>
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#C9A45C] px-4 py-1.5 text-[12px] font-semibold text-[#181E29] transition group-hover:bg-[#DEC07D]">
-                <span>{t.bookletOpenAction}</span>
-                <span aria-hidden="true">→</span>
-              </div>
-            </div>
-          </button>
-        ) : (
-          /* OPENED ARCHIVAL BOOKLET SPREAD */
-          <>
-            {/* DESKTOP 2-PAGE SPREAD (md+) */}
-            <div className="relative hidden w-full overflow-hidden rounded-xl border border-[#C9A45C]/40 bg-[#141923] p-2 shadow-[0_26px_70px_rgba(0,0,0,0.68)] md:block">
-              <div className="relative grid aspect-[1.48/1] w-full grid-cols-2 overflow-hidden rounded-lg bg-[#F7F3E9] shadow-[inset_0_0_0_1px_rgba(23,22,20,0.12)]">
-                {/* Left Page */}
-                <div className="min-h-0 overflow-hidden">
-                  {desktopSpread === 0
-                    ? renderHolderPage('01')
-                    : renderStampGridPage(
-                        desktopLeftStamps,
-                        String(desktopSpread * 2 + 1).padStart(2, '0')
+            {/* OPENING / OPEN / CLOSING 2-PAGE SPREAD + 3D TURNING LEAVES */}
+            {phase !== 'cover' && (
+              <div className="relative h-full w-full">
+                <div className="relative grid h-full w-full grid-cols-2">
+                  {/* LEFT HARDCOVER + STATIC PAGE (hidden while 3D cover leaf itself occupies the swing) */}
+                  <div
+                    className={`relative h-full rounded-l-[14px] bg-[#162030] py-[7px] pl-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)] ${
+                      phase === 'opening' || phase === 'closing' ? 'opacity-0' : 'opacity-100'
+                    }`}
+                  >
+                    <div className="passport-page-stack-left relative h-full w-full overflow-hidden rounded-l-[8px] bg-[#F4EFE2]">
+                      {renderSpreadPage(baseLeftSpread, 'left')}
+                      <div
+                        aria-hidden="true"
+                        className="passport-spine-left pointer-events-none absolute inset-y-0 right-0 z-20 w-10"
+                      />
+                      {phase === 'open' && !leafTurn && (
+                        <button
+                          type="button"
+                          onClick={turnDesktopPrev}
+                          title={desktopSpread === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
+                          aria-label={desktopSpread === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
+                          className="group absolute inset-y-0 left-0 z-30 w-12 cursor-pointer focus:outline-none"
+                        >
+                          <span className="font-mono-tabular absolute bottom-3 left-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#1C1915]/0 text-[13px] text-[#786F5F]/0 transition group-hover:bg-[#1C1915]/8 group-hover:text-[#1C1915]">
+                            ‹
+                          </span>
+                        </button>
                       )}
-                </div>
+                    </div>
+                  </div>
 
-                {/* Right Page */}
-                <div className="min-h-0 overflow-hidden">
-                  {renderStampGridPage(
-                    desktopRightStamps,
-                    String(desktopSpread * 2 + 2).padStart(2, '0')
+                  {/* RIGHT HARDCOVER + STATIC PAGE */}
+                  <div className="relative h-full rounded-r-[14px] bg-[#162030] py-[7px] pr-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)]">
+                    <div className="passport-page-stack-right relative h-full w-full overflow-hidden rounded-r-[8px] bg-[#F4EFE2]">
+                      {renderSpreadPage(baseRightSpread, 'right')}
+                      <div
+                        aria-hidden="true"
+                        className="passport-spine-right pointer-events-none absolute inset-y-0 left-0 z-20 w-10"
+                      />
+                      {phase === 'open' && !leafTurn && desktopSpread < totalDesktopSpreads - 1 && (
+                        <button
+                          type="button"
+                          onClick={turnDesktopNext}
+                          title={t.bookletNextPage}
+                          aria-label={t.bookletNextPage}
+                          className="group absolute inset-y-0 right-0 z-30 w-12 cursor-pointer focus:outline-none"
+                        >
+                          <span className="font-mono-tabular absolute right-3 bottom-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#1C1915]/0 text-[13px] text-[#786F5F]/0 transition group-hover:bg-[#1C1915]/8 group-hover:text-[#1C1915]">
+                            ›
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Subtle Center Stitched Fold Crease (visible when open) */}
+                  {phase === 'open' && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-[7px] left-1/2 z-20 w-px -translate-x-1/2 bg-[#231C12]/25"
+                    />
+                  )}
+
+                  {/* Dynamic Cast Shadow During 3D Leaf Turn */}
+                  {leafTurn && (
+                    <div
+                      aria-hidden="true"
+                      className="animate-leaf-shadow pointer-events-none absolute inset-[7px] z-30 rounded-[8px] bg-gradient-to-r from-[#17120a]/28 via-[#17120a]/42 to-[#17120a]/22"
+                    />
+                  )}
+
+                  {/* 3D SWINGING FRONT COVER (Opening & Closing Animations — zero phantom left half!) */}
+                  {(phase === 'opening' || phase === 'closing') && (
+                    <div
+                      className={`passport-leaf-3d pointer-events-none absolute inset-y-0 left-1/2 z-40 w-1/2 ${
+                        phase === 'opening' ? 'animate-cover-open' : 'animate-cover-close'
+                      }`}
+                    >
+                      {/* Front Face: Buckram Cover */}
+                      <div className="passport-leaf-face absolute inset-0 overflow-hidden rounded-r-[14px]">
+                        {renderCoverFace(false)}
+                      </div>
+                      {/* Back Face: Navy Hardcover Board + Page 01 Bio Page */}
+                      <div className="passport-leaf-back absolute inset-0 rounded-l-[14px] bg-[#162030] py-[7px] pl-[7px]">
+                        <div className="relative h-full w-full overflow-hidden rounded-l-[8px] bg-[#F4EFE2]">
+                          {renderBioPage('01')}
+                          <div
+                            aria-hidden="true"
+                            className="passport-spine-left pointer-events-none absolute inset-y-0 right-0 w-10"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 3D INTERIOR TURNING LEAF (Next & Prev Spreads) */}
+                  {leafTurn && (
+                    <div
+                      key={`${leafTurn.dir}-${leafTurn.from}-${leafTurn.to}`}
+                      className={`passport-leaf-3d pointer-events-none absolute inset-y-[7px] left-1/2 z-40 w-[calc(50%-7px)] ${
+                        leafTurn.dir === 'next' ? 'animate-leaf-forward' : 'animate-leaf-backward'
+                      }`}
+                    >
+                      {/* Front Face (Right-side page) */}
+                      <div className="passport-leaf-face absolute inset-0 overflow-hidden rounded-r-[8px] shadow-[0_12px_30px_rgba(0,0,0,0.22)]">
+                        {renderSpreadPage(
+                          leafTurn.dir === 'next' ? leafTurn.from : leafTurn.to,
+                          'right'
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="passport-spine-right pointer-events-none absolute inset-y-0 left-0 w-10"
+                        />
+                      </div>
+
+                      {/* Back Face (Left-side page) */}
+                      <div className="passport-leaf-back absolute inset-0 overflow-hidden rounded-l-[8px] shadow-[0_12px_30px_rgba(0,0,0,0.22)]">
+                        {renderSpreadPage(
+                          leafTurn.dir === 'next' ? leafTurn.to : leafTurn.from,
+                          'left'
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="passport-spine-left pointer-events-none absolute inset-y-0 right-0 w-10"
+                        />
+                      </div>
+                    </div>
                   )}
                 </div>
-
-                {/* Realistic Center Book Spine Fold Gutter */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-12 -translate-x-1/2 bg-gradient-to-r from-transparent via-[#171614]/18 to-transparent"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-px -translate-x-1/2 bg-[#171614]/22"
-                />
               </div>
-            </div>
+            )}
+          </div>
+        </div>
 
-            {/* MOBILE SINGLE-PAGE BOOKLET (<md) */}
-            <div className="relative w-full max-w-[400px] overflow-hidden rounded-xl border border-[#C9A45C]/40 bg-[#141923] p-1.5 shadow-[0_20px_50px_rgba(0,0,0,0.65)] md:hidden">
-              <div className="min-h-[480px] max-h-[72dvh] overflow-y-auto rounded-lg bg-[#F7F3E9]">
+        {/* ================= MOBILE TACTILE SINGLE-PAGE BOOKLET (<md) ================= */}
+        <div className="flex w-full justify-center md:hidden">
+          {phase === 'cover' ? (
+            <div className="relative aspect-[0.72/1] w-full max-w-[336px]">
+              <div
+                aria-hidden="true"
+                className="passport-closed-pages absolute inset-y-[6px] -right-[6px] w-[8px] rounded-r-[3px]"
+              />
+              <button
+                type="button"
+                onClick={turnMobileNext}
+                aria-label={t.bookletOpenAction}
+                className="block h-full w-full text-left"
+              >
+                {renderCoverFace(true)}
+              </button>
+            </div>
+          ) : (
+            <div className="passport-spread-shell relative w-full max-w-[392px] rounded-[12px] bg-[#162030] p-[5px]">
+              <div
+                key={`mob-${mobilePage}-${mobileFlipKey}`}
+                className={`min-h-[488px] max-h-[72dvh] overflow-y-auto rounded-[8px] bg-[#F4EFE2] ${
+                  mobileAnim === 'next'
+                    ? 'animate-mobile-next'
+                    : mobileAnim === 'prev'
+                      ? 'animate-mobile-prev'
+                      : ''
+                }`}
+              >
                 {mobilePage === 0
-                  ? renderHolderPage('01')
-                  : renderStampGridPage(mobileStamps, String(mobilePage + 1).padStart(2, '0'))}
+                  ? renderBioPage('01')
+                  : renderVisaPage(
+                      mobileStamps,
+                      String(mobilePage + 1).padStart(2, '0'),
+                      mobilePage === 1
+                    )}
               </div>
             </div>
-          </>
-        )}
+          )}
+        </div>
 
-        {/* Bottom Page-Flip Controls */}
-        <div className="mt-3.5 flex items-center justify-center gap-2 text-[12px] text-[#F7F3E9]">
+        {/* UNDERSTATED DESK PAGINATION BAR */}
+        <div className="mt-4 flex items-center justify-center gap-3 text-[11.5px] text-[#E8E2D5]/80">
           {/* Desktop Controls */}
-          <div className="hidden items-center gap-2 md:flex">
-            <button
-              type="button"
-              disabled={view === 'cover'}
-              onClick={handlePrevDesktop}
-              className="rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 px-3 py-1.5 font-medium transition hover:bg-[#F7F3E9]/18 disabled:opacity-35"
-            >
-              ‹ {view === 'open' && desktopSpread === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
-            </button>
+          <div className="hidden items-center gap-3 md:flex">
+            {phase === 'cover' ? (
+              <button
+                type="button"
+                onClick={openCover}
+                className="font-mono-tabular tracking-[0.12em] text-[#D5B56E] transition hover:text-[#F0DCAC]"
+              >
+                {t.bookletOpenAction} →
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={!canTurnDesktopPrev || Boolean(leafTurn)}
+                  onClick={turnDesktopPrev}
+                  className="rounded px-2.5 py-1 transition hover:bg-[#E8E2D5]/10 disabled:opacity-30"
+                >
+                  ‹ {currentShownSpread === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
+                </button>
 
-            <span className="font-mono-tabular min-w-[110px] text-center text-[11.5px] text-[#E8D5A7]">
-              {view === 'cover'
-                ? t.bookletCoverLabel
-                : `${String(desktopSpread * 2 + 1).padStart(2, '0')}–${String(desktopSpread * 2 + 2).padStart(2, '0')} / ${String(totalDesktopSpreads * 2).padStart(2, '0')}`}
-            </span>
+                <span className="font-mono-tabular min-w-[92px] text-center text-[11px] tracking-[0.1em] text-[#D5B56E]">
+                  {String(currentShownSpread * 2 + 1).padStart(2, '0')}–
+                  {String(currentShownSpread * 2 + 2).padStart(2, '0')} /{' '}
+                  {String(totalDesktopSpreads * 2).padStart(2, '0')}
+                </span>
 
-            <button
-              type="button"
-              disabled={view === 'open' && desktopSpread >= totalDesktopSpreads - 1}
-              onClick={handleNextDesktop}
-              className="rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 px-3 py-1.5 font-medium transition hover:bg-[#F7F3E9]/18 disabled:opacity-35"
-            >
-              {view === 'cover' ? t.bookletOpenAction : t.bookletNextPage} ›
-            </button>
+                <button
+                  type="button"
+                  disabled={!canTurnDesktopNext || Boolean(leafTurn)}
+                  onClick={turnDesktopNext}
+                  className="rounded px-2.5 py-1 transition hover:bg-[#E8E2D5]/10 disabled:opacity-30"
+                >
+                  {t.bookletNextPage} ›
+                </button>
+              </>
+            )}
           </div>
 
           {/* Mobile Controls */}
-          <div className="flex items-center gap-2 md:hidden">
-            <button
-              type="button"
-              disabled={view === 'cover'}
-              onClick={handlePrevMobile}
-              className="rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 px-3 py-1.5 font-medium transition hover:bg-[#F7F3E9]/18 disabled:opacity-35"
-            >
-              ‹ {view === 'open' && mobilePage === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
-            </button>
+          <div className="flex items-center gap-3 md:hidden">
+            {phase === 'cover' ? (
+              <button
+                type="button"
+                onClick={turnMobileNext}
+                className="font-mono-tabular tracking-[0.12em] text-[#D5B56E]"
+              >
+                {t.bookletOpenAction} →
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={turnMobilePrev}
+                  className="rounded px-2.5 py-1 hover:bg-[#E8E2D5]/10"
+                >
+                  ‹ {mobilePage === 0 ? t.bookletCoverLabel : t.bookletPrevPage}
+                </button>
 
-            <span className="font-mono-tabular min-w-[84px] text-center text-[11.5px] text-[#E8D5A7]">
-              {view === 'cover'
-                ? t.bookletCoverLabel
-                : `${String(mobilePage + 1).padStart(2, '0')} / ${String(totalMobilePages).padStart(2, '0')}`}
-            </span>
+                <span className="font-mono-tabular min-w-[74px] text-center text-[11px] tracking-[0.1em] text-[#D5B56E]">
+                  {String(mobilePage + 1).padStart(2, '0')} / {String(totalMobilePages).padStart(2, '0')}
+                </span>
 
-            <button
-              type="button"
-              disabled={view === 'open' && mobilePage >= totalMobilePages - 1}
-              onClick={handleNextMobile}
-              className="rounded-md border border-[#F7F3E9]/20 bg-[#F7F3E9]/10 px-3 py-1.5 font-medium transition hover:bg-[#F7F3E9]/18 disabled:opacity-35"
-            >
-              {view === 'cover' ? t.bookletOpenAction : t.bookletNextPage} ›
-            </button>
+                <button
+                  type="button"
+                  disabled={mobilePage >= totalMobilePages - 1}
+                  onClick={turnMobileNext}
+                  className="rounded px-2.5 py-1 hover:bg-[#E8E2D5]/10 disabled:opacity-30"
+                >
+                  {t.bookletNextPage} ›
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

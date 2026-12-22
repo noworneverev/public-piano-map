@@ -154,28 +154,37 @@ export function PassportView({
           </div>
         </div>
 
-        {/* Tactile Mini Passport Booklet Launcher */}
+        {/* Tactile Miniature Physical Passport Launcher */}
         <button
           type="button"
           onClick={onOpenBooklet}
-          className="passport-cover group mt-3 flex w-full items-center justify-between gap-3 rounded-lg border border-[#C9A45C]/45 px-3.5 py-2.5 text-left text-[#F1DFB4] shadow-[var(--shadow-control)] transition hover:border-[#DEC07D]"
+          className="group mt-3.5 flex w-full items-center gap-3.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 px-3 py-2.5 text-left transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#C9A45C]/45 bg-[#C9A45C]/10 text-[#DEC07D]">
-              <PianoKeysMark size={17} />
+          {/* Authentic Miniature Hardcover Booklet Thumbnail with White Page Block Edge */}
+          <span className="relative block h-12 w-9 shrink-0">
+            <span
+              aria-hidden="true"
+              className="passport-closed-pages absolute inset-y-[2px] -right-[3px] w-[4px] rounded-r-[2px]"
+            />
+            <span className="passport-cover relative flex h-full w-full flex-col items-center justify-center rounded-r-[4px] rounded-l-[1.5px] border border-[#D5B56E]/40 text-[#E6CF94] transition-transform duration-200 group-hover:-translate-y-0.5">
+              <PianoKeysMark size={14} />
+              <span className="mt-1 h-[1.5px] w-4 bg-[#D5B56E]/60" />
             </span>
-            <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold tracking-[0.01em] text-[#F4E6C3]">
-                {t.bookletOpenBtn}
-              </div>
-              <div className="font-mono-tabular text-[10.5px] tracking-[0.06em] text-[#C9A45C]">
-                {t.bookletStampCount(checkins.length)}
-              </div>
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="font-editorial truncate text-[14px] font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent)]">
+              {t.bookletOpenBtn}
+            </div>
+            <div className="font-mono-tabular mt-0.5 text-[11px] text-[var(--ink-tertiary)]">
+              {t.bookletStampCount(checkins.length)}
             </div>
           </div>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#C9A45C]/35 text-[#DEC07D] transition group-hover:bg-[#C9A45C] group-hover:text-[#181E29]">
-            <BookOpenIcon size={14} />
-          </span>
+
+          <BookOpenIcon
+            size={15}
+            className="shrink-0 text-[var(--ink-tertiary)] transition group-hover:text-[var(--ink-primary)]"
+          />
         </button>
 
         {/* One-Click Map Filter: Show Only My Played Pianos */}
