@@ -210,6 +210,30 @@ export function PassportBookletModal({
     return clearAnimTimer;
   }, [open, clearAnimTimer]);
 
+  const finishCoverOpen = useCallback(() => {
+    clearAnimTimer();
+    setPhase((curr) => (curr === 'opening' ? 'open' : curr));
+  }, [clearAnimTimer]);
+
+  const finishCoverClose = useCallback(() => {
+    clearAnimTimer();
+    setPhase((curr) => {
+      if (curr !== 'closing') return curr;
+      setDesktopSpread(0);
+      setMobilePage(0);
+      return 'cover';
+    });
+  }, [clearAnimTimer]);
+
+  const finishLeafTurn = useCallback(
+    (targetSpread: number) => {
+      clearAnimTimer();
+      setDesktopSpread(targetSpread);
+      setLeafTurn(null);
+    },
+    [clearAnimTimer]
+  );
+
   const openCover = useCallback(() => {
     if (phase !== 'cover') return;
     clearAnimTimer();
@@ -217,23 +241,15 @@ export function PassportBookletModal({
     setMobilePage(0);
     setMobileAnim('next');
     setMobileFlipKey((k) => k + 1);
-    animTimerRef.current = window.setTimeout(() => {
-      setPhase('open');
-      animTimerRef.current = null;
-    }, 620);
-  }, [phase, clearAnimTimer]);
+    animTimerRef.current = window.setTimeout(finishCoverOpen, 950);
+  }, [phase, clearAnimTimer, finishCoverOpen]);
 
   const closeToCover = useCallback(() => {
     if (phase !== 'open' || leafTurn) return;
     clearAnimTimer();
     setPhase('closing');
-    animTimerRef.current = window.setTimeout(() => {
-      setPhase('cover');
-      setDesktopSpread(0);
-      setMobilePage(0);
-      animTimerRef.current = null;
-    }, 580);
-  }, [phase, leafTurn, clearAnimTimer]);
+    animTimerRef.current = window.setTimeout(finishCoverClose, 950);
+  }, [phase, leafTurn, clearAnimTimer, finishCoverClose]);
 
   const turnDesktopNext = useCallback(() => {
     if (phase === 'cover') {
@@ -244,12 +260,8 @@ export function PassportBookletModal({
     const to = desktopSpread + 1;
     clearAnimTimer();
     setLeafTurn({ dir: 'next', from: desktopSpread, to });
-    animTimerRef.current = window.setTimeout(() => {
-      setDesktopSpread(to);
-      setLeafTurn(null);
-      animTimerRef.current = null;
-    }, 560);
-  }, [phase, leafTurn, desktopSpread, totalDesktopSpreads, openCover, clearAnimTimer]);
+    animTimerRef.current = window.setTimeout(() => finishLeafTurn(to), 900);
+  }, [phase, leafTurn, desktopSpread, totalDesktopSpreads, openCover, clearAnimTimer, finishLeafTurn]);
 
   const turnDesktopPrev = useCallback(() => {
     if (phase !== 'open' || leafTurn) return;
@@ -260,12 +272,8 @@ export function PassportBookletModal({
     const to = desktopSpread - 1;
     clearAnimTimer();
     setLeafTurn({ dir: 'prev', from: desktopSpread, to });
-    animTimerRef.current = window.setTimeout(() => {
-      setDesktopSpread(to);
-      setLeafTurn(null);
-      animTimerRef.current = null;
-    }, 560);
-  }, [phase, leafTurn, desktopSpread, closeToCover, clearAnimTimer]);
+    animTimerRef.current = window.setTimeout(() => finishLeafTurn(to), 900);
+  }, [phase, leafTurn, desktopSpread, closeToCover, clearAnimTimer, finishLeafTurn]);
 
   const turnMobileNext = useCallback(() => {
     if (phase === 'cover') {
@@ -904,9 +912,10 @@ export function PassportBookletModal({
                     />
                   )}
 
-                  {/* 3D SWINGING FRONT COVER (Opening & Closing Animations — zero phantom left half!) */}
+                  {/* 3D SWINGING FRONT COVER (Opening & Closing Animations — synced via onAnimationEnd!) */}
                   {(phase === 'opening' || phase === 'closing') && (
                     <div
+                      onAnimationEnd={phase === 'opening' ? finishCoverOpen : finishCoverClose}
                       className={`passport-leaf-3d pointer-events-none absolute inset-y-0 left-1/2 z-40 w-1/2 ${
                         phase === 'opening' ? 'animate-cover-open' : 'animate-cover-close'
                       }`}
@@ -928,10 +937,11 @@ export function PassportBookletModal({
                     </div>
                   )}
 
-                  {/* 3D INTERIOR TURNING LEAF (Next & Prev Spreads) */}
+                  {/* 3D INTERIOR TURNING LEAF (Next & Prev Spreads — synced via onAnimationEnd!) */}
                   {leafTurn && (
                     <div
                       key={`${leafTurn.dir}-${leafTurn.from}-${leafTurn.to}`}
+                      onAnimationEnd={() => finishLeafTurn(leafTurn.to)}
                       className={`passport-leaf-3d pointer-events-none absolute inset-y-[7px] left-1/2 z-40 w-[calc(50%-7px)] ${
                         leafTurn.dir === 'next' ? 'animate-leaf-forward' : 'animate-leaf-backward'
                       }`}
