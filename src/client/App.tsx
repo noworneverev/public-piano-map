@@ -1028,7 +1028,7 @@ export function App() {
           onClick={() => setDesktopOpen((v) => !v)}
           title={desktopOpen ? t.closeDrawer : t.openDrawer}
           aria-label={desktopOpen ? t.closeDrawer : t.openDrawer}
-          className="ui-tab-edge pointer-events-auto absolute top-4 -right-8 flex h-10 w-8 items-center justify-center rounded-r-lg border border-l-0 border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          className="ui-tab-edge pointer-events-auto absolute top-7 -right-8 flex h-10 w-8 items-center justify-center rounded-r-lg border border-l-0 border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
         >
           <ChevronIcon
             size={15}
