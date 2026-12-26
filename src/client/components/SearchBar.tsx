@@ -520,8 +520,8 @@ export function SearchBar({
               </select>
             </div>
 
-            {/* Mobile Passport, Language & Links */}
-            <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 sm:hidden">
+            {/* Mobile Passport, Language & Links (visible below md: 768px to match desktop top-bar breakpoint!) */}
+            <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 md:hidden">
               {onOpenPassport && (
                 <button
                   type="button"

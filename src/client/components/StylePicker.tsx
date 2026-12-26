@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ThemeMode, UiStyle } from '../../shared/types';
+import type { Locale, ThemeMode, UiStyle } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import { MoonIcon, SunIcon } from './Icons';
 
@@ -9,7 +9,9 @@ interface StylePickerProps {
   onChangeStyle: (next: UiStyle) => void;
   theme: ThemeMode;
   onToggleTheme?: () => void;
-  /** Mobile top bar mode: 44x44 compact swatch trigger + embedded Light/Dark toggle inside popover */
+  locale?: Locale;
+  onChangeLocale?: (next: Locale) => void;
+  /** Mobile top bar mode: 44x44 compact swatch trigger + embedded Light/Dark & Language controls */
   compactMobile?: boolean;
 }
 
@@ -98,6 +100,8 @@ export function StylePicker({
   onChangeStyle,
   theme,
   onToggleTheme,
+  locale,
+  onChangeLocale,
   compactMobile = false,
 }: StylePickerProps) {
   const [open, setOpen] = useState(false);
@@ -157,10 +161,40 @@ export function StylePicker({
         <div
           role="menu"
           aria-label={t.stylePickerTitle}
-          className={`ui-popover absolute top-[calc(100%+8px)] z-50 w-[min(276px,calc(100vw-24px))] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3 shadow-[var(--shadow-panel)] ${
+          className={`ui-popover atlas-scroll absolute top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-84px)] w-[min(276px,calc(100vw-24px))] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3 shadow-[var(--shadow-panel)] ${
             compactMobile ? '-right-[72px] sm:right-0' : 'right-0'
           }`}
         >
+          {compactMobile && locale && onChangeLocale && (
+            <div className="mb-2.5 border-b border-[var(--border-hairline)] pb-2.5">
+              <div className="mb-1.5 px-0.5 text-[11px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
+                {t.languageLabel}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { code: 'zh-TW', label: '繁體中文' },
+                    { code: 'en', label: 'English' },
+                    { code: 'ja', label: '日本語' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => onChangeLocale(item.code)}
+                    className={`rounded-md py-1.5 text-[11.5px] font-medium transition ${
+                      locale === item.code
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mb-2 flex items-center justify-between px-0.5">
             <span className="text-[11px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
               {t.stylePickerTitle}

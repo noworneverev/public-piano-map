@@ -760,6 +760,8 @@ export function App() {
         onChangeStyle={handleChangeUiStyle}
         theme={theme}
         onToggleTheme={toggleTheme}
+        locale={locale}
+        onChangeLocale={setLocale}
         compactMobile
       />
       <button
