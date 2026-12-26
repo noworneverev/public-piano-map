@@ -415,3 +415,19 @@ export function BookOpenIcon({ size = 15, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function PaletteIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        d="M12 3.5C7.3 3.5 3.5 7.2 3.5 11.8C3.5 16.2 7 19.8 11.4 19.8H12.7C13.9 19.8 14.8 18.9 14.8 17.8C14.8 17.2 14.6 16.7 14.2 16.3C13.9 16 13.7 15.5 13.7 15.1C13.7 14.1 14.5 13.3 15.5 13.3H17.2C19.1 13.3 20.5 11.8 20.5 10C20.5 6.3 16.7 3.5 12 3.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="10.2" r="1.15" fill="currentColor" />
+      <circle cx="11.2" cy="7.6" r="1.15" fill="currentColor" />
+      <circle cx="15" cy="8.2" r="1.15" fill="currentColor" />
+    </svg>
+  );
+}

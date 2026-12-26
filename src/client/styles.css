@@ -72,6 +72,196 @@
   --shadow-control: 0 6px 18px -4px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* ============================================================================
+ * UI STYLE 2: 奶油手帳（可愛貼紙風 — Cream Journal & Die-Cut Sticker）
+ * ============================================================================ */
+[data-style="cream-journal"] {
+  --bg-canvas: #f4ead6;
+  --bg-surface: #fffbf0;
+  --bg-surface-elevated: #fffdf7;
+  --bg-subtle: #f7eedb;
+  --bg-hover: #efe1c4;
+  --ink-primary: #3e2b1f;
+  --ink-secondary: #755b47;
+  --ink-tertiary: #9d826b;
+  --border-hairline: rgba(122, 87, 52, 0.24);
+  --border-strong: rgba(122, 87, 52, 0.44);
+
+  --accent: #c95b33;
+  --accent-hover: #b24b26;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(201, 91, 51, 0.14);
+
+  --status-active: #448554;
+  --status-active-soft: rgba(68, 133, 84, 0.13);
+  --status-limited: #bf7a1a;
+  --status-limited-soft: rgba(191, 122, 26, 0.14);
+  --status-stale: #8c755e;
+  --status-stale-soft: rgba(140, 117, 94, 0.14);
+  --status-removed: #bd4854;
+  --status-removed-soft: rgba(189, 72, 84, 0.13);
+
+  --shadow-panel: 0 12px 28px -8px rgba(92, 62, 34, 0.18), 0 0 0 2.5px #fffdf7, 0 0 0 3.5px rgba(122, 87, 52, 0.18);
+  --shadow-control: 0 3px 0 rgba(122, 87, 52, 0.2), 0 6px 14px -4px rgba(92, 62, 34, 0.15);
+
+  --font-serif: "Zen Maru Gothic", "Noto Sans TC", "Noto Sans JP", sans-serif;
+  --font-sans: "Zen Maru Gothic", "Quicksand", "Noto Sans TC", "Noto Sans JP", -apple-system, sans-serif;
+}
+
+[data-style="cream-journal"][data-theme="dark"] {
+  --bg-canvas: #16110d;
+  --bg-surface: #231b15;
+  --bg-surface-elevated: #2c221a;
+  --bg-subtle: #35291f;
+  --bg-hover: #413226;
+  --ink-primary: #f7ecd9;
+  --ink-secondary: #cbb99e;
+  --ink-tertiary: #968168;
+  --border-hairline: rgba(242, 223, 192, 0.18);
+  --border-strong: rgba(242, 223, 192, 0.34);
+
+  --accent: #e07b50;
+  --accent-hover: #ec8d64;
+  --accent-soft: rgba(224, 123, 80, 0.18);
+
+  --status-active: #62b574;
+  --status-active-soft: rgba(98, 181, 116, 0.16);
+  --status-limited: #e3a246;
+  --status-limited-soft: rgba(227, 162, 70, 0.16);
+  --status-removed: #e06a76;
+  --status-removed-soft: rgba(224, 106, 118, 0.16);
+
+  --shadow-panel: 0 16px 36px -10px rgba(0, 0, 0, 0.65), 0 0 0 2px #36291f;
+  --shadow-control: 0 3px 0 rgba(0, 0, 0, 0.45), 0 6px 16px -4px rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================================
+ * UI STYLE 3: 棉花糖粉彩（韓系軟萌風 — Korean Marshmallow Pastel）
+ * ============================================================================ */
+[data-style="marshmallow"] {
+  --bg-canvas: #f5eef7;
+  --bg-surface: #fffbfe;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #f7eef8;
+  --bg-hover: #f1e3f4;
+  --ink-primary: #33273d;
+  --ink-secondary: #6d5b7d;
+  --ink-tertiary: #9987a8;
+  --border-hairline: rgba(154, 118, 184, 0.22);
+  --border-strong: rgba(154, 118, 184, 0.4);
+
+  --accent: #c94e7e;
+  --accent-hover: #b33d6b;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(201, 78, 126, 0.12);
+
+  --status-active: #2e9176;
+  --status-active-soft: rgba(46, 145, 118, 0.12);
+  --status-limited: #c47634;
+  --status-limited-soft: rgba(196, 118, 52, 0.13);
+  --status-stale: #8d7f9c;
+  --status-stale-soft: rgba(141, 127, 156, 0.14);
+  --status-removed: #c24664;
+  --status-removed-soft: rgba(194, 70, 100, 0.12);
+
+  --shadow-panel: 0 16px 38px -10px rgba(134, 92, 168, 0.22), 0 2px 10px rgba(214, 152, 192, 0.14);
+  --shadow-control: 0 6px 18px -4px rgba(134, 92, 168, 0.18), 0 1px 4px rgba(201, 78, 126, 0.08);
+
+  --font-serif: "Quicksand", "Zen Maru Gothic", "Noto Sans TC", "Noto Sans JP", sans-serif;
+  --font-sans: "Quicksand", "Zen Maru Gothic", "Noto Sans TC", "Noto Sans JP", -apple-system, sans-serif;
+}
+
+[data-style="marshmallow"][data-theme="dark"] {
+  --bg-canvas: #14111b;
+  --bg-surface: #1f1a2a;
+  --bg-surface-elevated: #282136;
+  --bg-subtle: #312842;
+  --bg-hover: #3c3150;
+  --ink-primary: #f7effb;
+  --ink-secondary: #c4b3d4;
+  --ink-tertiary: #8f7ca1;
+  --border-hairline: rgba(212, 186, 235, 0.16);
+  --border-strong: rgba(212, 186, 235, 0.34);
+
+  --accent: #e06d9b;
+  --accent-hover: #eb82ac;
+  --accent-soft: rgba(224, 109, 155, 0.18);
+
+  --status-active: #54c2a4;
+  --status-active-soft: rgba(84, 194, 164, 0.16);
+  --status-limited: #e39b5b;
+  --status-limited-soft: rgba(227, 155, 91, 0.16);
+  --status-removed: #e56d89;
+  --status-removed-soft: rgba(229, 109, 137, 0.16);
+
+  --shadow-panel: 0 18px 44px -10px rgba(8, 4, 16, 0.72), 0 0 0 1px rgba(224, 109, 155, 0.14);
+  --shadow-control: 0 8px 20px -4px rgba(8, 4, 16, 0.56);
+}
+
+/* ============================================================================
+ * UI STYLE 4: 方格筆記（手帳小誌風 — Hobonichi Graph Paper & Indie Zine）
+ * ============================================================================ */
+[data-style="grid-zine"] {
+  --bg-canvas: #e9e8df;
+  --bg-surface: #faf9f4;
+  --bg-surface-elevated: #fdfcf8;
+  --bg-subtle: #efefe6;
+  --bg-hover: #e4e6dc;
+  --ink-primary: #1e232a;
+  --ink-secondary: #4e5663;
+  --ink-tertiary: #79818f;
+  --border-hairline: rgba(30, 35, 42, 0.22);
+  --border-strong: #1e232a;
+
+  --accent: #2355a8;
+  --accent-hover: #1a4185;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(35, 85, 168, 0.11);
+
+  --status-active: #1c7854;
+  --status-active-soft: rgba(28, 120, 84, 0.11);
+  --status-limited: #b46512;
+  --status-limited-soft: rgba(180, 101, 18, 0.12);
+  --status-stale: #6c7380;
+  --status-stale-soft: rgba(108, 115, 128, 0.12);
+  --status-removed: #c23b2b;
+  --status-removed-soft: rgba(194, 59, 43, 0.11);
+
+  --shadow-panel: 4px 4px 0 rgba(30, 35, 42, 0.16);
+  --shadow-control: 2px 2px 0 rgba(30, 35, 42, 0.18);
+
+  --font-serif: "Newsreader", "Noto Serif TC", "Noto Serif JP", Georgia, serif;
+  --font-sans: "IBM Plex Sans", "Noto Sans TC", "Noto Sans JP", -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-style="grid-zine"][data-theme="dark"] {
+  --bg-canvas: #0f1319;
+  --bg-surface: #151a22;
+  --bg-surface-elevated: #1c232f;
+  --bg-subtle: #232b38;
+  --bg-hover: #2c3647;
+  --ink-primary: #eaf0f7;
+  --ink-secondary: #a5b2c5;
+  --ink-tertiary: #738096;
+  --border-hairline: rgba(173, 198, 232, 0.2);
+  --border-strong: rgba(173, 198, 232, 0.46);
+
+  --accent: #528ce8;
+  --accent-hover: #6aa0f5;
+  --accent-soft: rgba(82, 140, 232, 0.18);
+
+  --status-active: #39b583;
+  --status-active-soft: rgba(57, 181, 131, 0.16);
+  --status-limited: #e39a3b;
+  --status-limited-soft: rgba(227, 154, 59, 0.16);
+  --status-removed: #e66153;
+  --status-removed-soft: rgba(230, 97, 83, 0.16);
+
+  --shadow-panel: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  --shadow-control: 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+
 *,
 *::before,
 *::after {
@@ -604,5 +794,333 @@ html.theme-switching *::after {
   .animate-mobile-prev {
     animation-duration: 1ms !important;
   }
+}
+
+/* ============================================================================
+ * STRUCTURAL STYLE CRAFT — Tactile Geometry, Paper Textures, Markers & Passport
+ * ============================================================================ */
+
+/* ---------- 奶油手帳（可愛貼紙風 — Cream Journal） ---------- */
+[data-style="cream-journal"] .maplibregl-canvas {
+  filter: sepia(0.14) saturate(0.94) brightness(1.01);
+}
+[data-style="cream-journal"][data-theme="dark"] .maplibregl-canvas {
+  filter: sepia(0.2) brightness(0.95);
+}
+
+[data-style="cream-journal"] .ui-panel {
+  border-radius: 20px;
+  border-width: 1.5px;
+  border-color: var(--border-strong);
+  background-image: radial-gradient(rgba(154, 114, 72, 0.14) 1.05px, transparent 1.05px);
+  background-size: 16px 16px;
+}
+[data-style="cream-journal"][data-theme="dark"] .ui-panel {
+  background-image: radial-gradient(rgba(242, 223, 192, 0.08) 1.05px, transparent 1.05px);
+}
+
+[data-style="cream-journal"] .ui-sheet {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-top-width: 2px;
+  background-image: radial-gradient(rgba(154, 114, 72, 0.12) 1.05px, transparent 1.05px);
+  background-size: 16px 16px;
+}
+[data-style="cream-journal"][data-theme="dark"] .ui-sheet {
+  background-image: radial-gradient(rgba(242, 223, 192, 0.08) 1.05px, transparent 1.05px);
+}
+
+[data-style="cream-journal"] .ui-popover {
+  border-radius: 18px;
+  border-width: 1.5px;
+}
+
+[data-style="cream-journal"] .ui-control {
+  border-radius: 14px;
+  border-width: 1.5px;
+}
+
+[data-style="cream-journal"] .ui-tab-edge {
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+  border-width: 1.5px;
+  border-left-width: 0;
+}
+
+[data-style="cream-journal"] .ui-chip {
+  border-radius: 999px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 0 rgba(122, 87, 52, 0.2);
+}
+[data-style="cream-journal"][data-theme="dark"] .ui-chip {
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+[data-style="cream-journal"] .ui-divider-list > li + li {
+  border-top-style: dashed;
+}
+
+[data-style="cream-journal"] .editor-input {
+  border-radius: 12px;
+  border-width: 1.5px;
+}
+
+/* Die-cut vinyl sticker map markers (rotate ONLY on inner badge, never on MapLibre host element!) */
+[data-style="cream-journal"] .piano-marker-badge {
+  border-radius: 12px;
+  border: 2.5px solid #fffdf7;
+  box-shadow:
+    0 0 0 1.5px var(--ink-primary),
+    0 4px 0 rgba(92, 62, 34, 0.24),
+    0 6px 12px rgba(92, 62, 34, 0.16);
+  transform: rotate(-3deg);
+}
+[data-style="cream-journal"] .piano-marker.is-grand .piano-marker-badge {
+  border-radius: 14px;
+  transform: rotate(3deg);
+}
+[data-style="cream-journal"] .piano-marker:hover .piano-marker-badge,
+[data-style="cream-journal"] .piano-marker.is-hovered .piano-marker-badge {
+  transform: scale(1.16) rotate(0deg) translateY(-3px);
+}
+[data-style="cream-journal"] .piano-marker.is-selected .piano-marker-badge {
+  transform: scale(1.22) rotate(0deg) translateY(-4px);
+  box-shadow:
+    0 0 0 2.5px #fffdf7,
+    0 0 0 5px var(--accent-soft),
+    0 6px 16px rgba(201, 91, 51, 0.36);
+}
+[data-style="cream-journal"] .piano-cluster-inner {
+  border-radius: 14px;
+  border: 2.5px solid #fffdf7;
+  box-shadow:
+    0 0 0 1.5px var(--ink-primary),
+    0 4px 0 rgba(92, 62, 34, 0.24);
+}
+
+/* Toffee-caramel cloth Passport edition */
+[data-style="cream-journal"] .passport-cover {
+  background-color: #5e3a24;
+}
+[data-style="cream-journal"] .passport-cover-endpaper {
+  background-color: #6b442c;
+}
+[data-style="cream-journal"] .passport-paper {
+  background-color: #fdf7e6;
+  background-image:
+    radial-gradient(100% 100% at 50% 0%, rgba(255, 253, 247, 0.6), transparent 70%),
+    radial-gradient(rgba(154, 114, 72, 0.11) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 14px 14px;
+}
+
+/* ---------- 棉花糖粉彩（韓系軟萌風 — Marshmallow Pastel） ---------- */
+[data-style="marshmallow"] .maplibregl-canvas {
+  filter: hue-rotate(-10deg) saturate(0.86) brightness(1.03);
+}
+[data-style="marshmallow"][data-theme="dark"] .maplibregl-canvas {
+  filter: hue-rotate(24deg) saturate(1.14);
+}
+
+[data-style="marshmallow"] .ui-panel {
+  border-radius: 24px;
+  background-image: linear-gradient(
+    180deg,
+    var(--bg-surface-elevated) 0%,
+    var(--bg-surface) 64%,
+    var(--bg-subtle) 100%
+  );
+}
+
+[data-style="marshmallow"] .ui-sheet {
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+  background-image: linear-gradient(
+    180deg,
+    var(--bg-surface-elevated) 0%,
+    var(--bg-surface) 100%
+  );
+}
+
+[data-style="marshmallow"] .ui-popover {
+  border-radius: 20px;
+}
+
+[data-style="marshmallow"] .ui-control {
+  border-radius: 16px;
+}
+
+[data-style="marshmallow"] .ui-tab-edge {
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+[data-style="marshmallow"] .ui-chip {
+  border-radius: 999px;
+  padding-inline: 11px;
+}
+
+[data-style="marshmallow"] .editor-input {
+  border-radius: 14px;
+}
+
+/* Pillowy marshmallow cloud map markers */
+[data-style="marshmallow"] .piano-marker-badge {
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 1.5px rgba(154, 118, 184, 0.42),
+    0 6px 14px rgba(134, 92, 168, 0.24);
+}
+[data-style="marshmallow"] .piano-marker.is-grand .piano-marker-badge {
+  background: #5b4b7d;
+  color: #fffbfe;
+  border-color: #ffffff;
+}
+[data-style="marshmallow"][data-theme="dark"] .piano-marker.is-grand .piano-marker-badge {
+  background: #d8a7e8;
+  color: #1f1a2a;
+  border-color: #282136;
+}
+[data-style="marshmallow"] .piano-marker.is-selected .piano-marker-badge,
+[data-style="marshmallow"] .piano-marker.is-grand.is-selected .piano-marker-badge {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 18px rgba(201, 78, 126, 0.36);
+}
+[data-style="marshmallow"] .piano-cluster-inner {
+  background: #645388;
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 6px 16px rgba(134, 92, 168, 0.32);
+}
+[data-style="marshmallow"][data-theme="dark"] .piano-cluster-inner {
+  background: #a587cf;
+  color: #191324;
+  border-color: #282136;
+}
+
+/* Dusty lavender-suede Passport edition */
+[data-style="marshmallow"] .passport-cover {
+  background-color: #4b3b63;
+}
+[data-style="marshmallow"] .passport-cover-endpaper {
+  background-color: #574573;
+}
+[data-style="marshmallow"] .passport-paper {
+  background-color: #fdf6fa;
+  background-image: radial-gradient(
+    100% 100% at 50% 0%,
+    rgba(255, 255, 255, 0.72),
+    rgba(247, 232, 244, 0.38) 100%
+  );
+}
+
+/* ---------- 方格筆記（手帳小誌風 — Hobonichi Graph Paper & Indie Zine） ---------- */
+[data-style="grid-zine"] .maplibregl-canvas {
+  filter: sepia(0.08) contrast(1.04) saturate(0.82);
+}
+[data-style="grid-zine"][data-theme="dark"] .maplibregl-canvas {
+  filter: hue-rotate(-14deg) contrast(1.06);
+}
+
+[data-style="grid-zine"] .ui-panel {
+  border-radius: 3px;
+  border-width: 1.25px;
+  border-color: var(--border-strong);
+  border-top: 3px solid var(--accent);
+  background-image:
+    linear-gradient(to right, rgba(45, 82, 134, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(45, 82, 134, 0.075) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+[data-style="grid-zine"][data-theme="dark"] .ui-panel {
+  background-image:
+    linear-gradient(to right, rgba(130, 175, 240, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130, 175, 240, 0.085) 1px, transparent 1px);
+}
+
+[data-style="grid-zine"] .ui-sheet {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  border-top: 2px solid var(--border-strong);
+  background-image:
+    linear-gradient(to right, rgba(45, 82, 134, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(45, 82, 134, 0.075) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+[data-style="grid-zine"][data-theme="dark"] .ui-sheet {
+  background-image:
+    linear-gradient(to right, rgba(130, 175, 240, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130, 175, 240, 0.085) 1px, transparent 1px);
+}
+
+[data-style="grid-zine"] .ui-popover {
+  border-radius: 3px;
+  border-width: 1.25px;
+  border-color: var(--border-strong);
+}
+
+[data-style="grid-zine"] .ui-control {
+  border-radius: 3px;
+  border-width: 1.25px;
+  border-color: var(--border-strong);
+}
+
+[data-style="grid-zine"] .ui-tab-edge {
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+  border-width: 1.25px;
+  border-left-width: 0;
+  border-color: var(--border-strong);
+}
+
+/* Square archival zine index tabs instead of rounded pills */
+[data-style="grid-zine"] .ui-chip {
+  border-radius: 3px;
+  border-width: 1.25px;
+  border-color: var(--border-strong);
+  box-shadow: 2px 2px 0 rgba(30, 35, 42, 0.14);
+}
+[data-style="grid-zine"][data-theme="dark"] .ui-chip {
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+[data-style="grid-zine"] .editor-input {
+  border-radius: 3px;
+  border-color: var(--border-strong);
+}
+
+/* Square field-notebook stamp markers */
+[data-style="grid-zine"] .piano-marker-badge {
+  border-radius: 4px;
+  border-width: 1.5px;
+  box-shadow: 2px 2px 0 rgba(30, 35, 42, 0.3);
+}
+[data-style="grid-zine"] .piano-marker.is-selected .piano-marker-badge {
+  box-shadow: 0 0 0 2px var(--bg-surface-elevated), 3px 3px 0 rgba(35, 85, 168, 0.42);
+}
+[data-style="grid-zine"] .piano-marker-dot {
+  border-radius: 2px;
+}
+[data-style="grid-zine"] .piano-cluster-inner {
+  border-radius: 4px;
+  border-width: 1.5px;
+  box-shadow: 2px 2px 0 rgba(30, 35, 42, 0.3);
+}
+
+/* Forest-slate cloth & 5mm graph-ruled Passport edition */
+[data-style="grid-zine"] .passport-cover {
+  background-color: #1d312c;
+}
+[data-style="grid-zine"] .passport-cover-endpaper {
+  background-color: #243b35;
+}
+[data-style="grid-zine"] .passport-paper {
+  background-color: #f8f6ee;
+  background-image:
+    linear-gradient(to right, rgba(45, 82, 134, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(45, 82, 134, 0.085) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 

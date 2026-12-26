@@ -91,7 +91,7 @@ export function PianoList({
       </div>
 
       {/* Hairline-Separated Precision List */}
-      <ul className="divide-y divide-[var(--border-hairline)]">
+      <ul className="ui-divider-list divide-y divide-[var(--border-hairline)]">
         {shownItems.map(({ piano, distanceKm }) => {
           const openState = computeOpenState(piano.hours, piano.timezone, piano.status);
           const freshness = computeFreshness(piano.lastVerifiedAt);

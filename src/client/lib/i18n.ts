@@ -1,4 +1,4 @@
-import type { AccessType, IssueTag, Locale, PianoStatus, PianoType } from '../../shared/types';
+import type { AccessType, IssueTag, Locale, PianoStatus, PianoType, UiStyle } from '../../shared/types';
 
 export interface Translations {
   brand: string;
@@ -16,6 +16,10 @@ export interface Translations {
   locateMe: string;
   exportGeoJson: string;
   toggleTheme: string;
+  stylePickerTitle: string;
+  styleLightMode: string;
+  styleDarkMode: string;
+  uiStyleMeta: Record<UiStyle, { name: string; subtitle: string }>;
   openDrawer: string;
   closeDrawer: string;
   languageLabel: string;
@@ -238,6 +242,15 @@ const zhTW: Translations = {
   locateMe: '定位到我的位置',
   exportGeoJson: '下載 GeoJSON',
   toggleTheme: '切換淺色／深色地圖',
+  stylePickerTitle: '介面風格',
+  styleLightMode: '淺色',
+  styleDarkMode: '深色',
+  uiStyleMeta: {
+    editorial: { name: '經典圖誌', subtitle: '瑞士地圖編輯風' },
+    'cream-journal': { name: '奶油手帳', subtitle: '可愛貼紙風' },
+    marshmallow: { name: '棉花糖粉彩', subtitle: '韓系軟萌風' },
+    'grid-zine': { name: '方格筆記', subtitle: '手帳小誌風' },
+  },
   openDrawer: '展開清單',
   closeDrawer: '收合',
   languageLabel: '語言',
@@ -489,6 +502,15 @@ const en: Translations = {
   locateMe: 'My location',
   exportGeoJson: 'Download GeoJSON',
   toggleTheme: 'Toggle light / dark map',
+  stylePickerTitle: 'UI Style',
+  styleLightMode: 'Light',
+  styleDarkMode: 'Dark',
+  uiStyleMeta: {
+    editorial: { name: 'Classic Atlas', subtitle: 'Editorial cartography' },
+    'cream-journal': { name: 'Cream Journal', subtitle: 'Cute vinyl sticker' },
+    marshmallow: { name: 'Marshmallow', subtitle: 'Soft Korean pastel' },
+    'grid-zine': { name: 'Grid Notebook', subtitle: 'Indie graph zine' },
+  },
   openDrawer: 'List',
   closeDrawer: 'Close',
   languageLabel: 'Language',
@@ -740,6 +762,15 @@ const ja: Translations = {
   locateMe: '現在地',
   exportGeoJson: 'GeoJSON 出力',
   toggleTheme: '昼／夜マップ切替',
+  stylePickerTitle: 'デザイン切替',
+  styleLightMode: 'ライト',
+  styleDarkMode: 'ダーク',
+  uiStyleMeta: {
+    editorial: { name: 'クラシック図鑑', subtitle: 'ミニマル地図帳' },
+    'cream-journal': { name: 'クリーム手帳', subtitle: 'かわいいステッカー風' },
+    marshmallow: { name: 'マシュマロ', subtitle: '韓国パステル風' },
+    'grid-zine': { name: '方眼ノート', subtitle: '手帳・ZINE風' },
+  },
   openDrawer: '一覧',
   closeDrawer: '閉じる',
   languageLabel: '言語',

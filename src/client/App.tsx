@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { Locale, Piano, PianoType, SearchFilters, ThemeMode } from '../shared/types';
+import type { Locale, Piano, PianoType, SearchFilters, ThemeMode, UiStyle } from '../shared/types';
 import {
   ChevronIcon,
   DownloadIcon,
@@ -14,6 +14,7 @@ import { PianoDetail } from './components/PianoDetail';
 import { PianoList } from './components/PianoList';
 import { PianoMap, type MapCameraCommand } from './components/PianoMap';
 import { SearchBar } from './components/SearchBar';
+import { StylePicker } from './components/StylePicker';
 import { apiUrl, fetchAllPianos } from './lib/api';
 import { usePassport } from './lib/checkins';
 import { DICTIONARIES, detectInitialLocale } from './lib/i18n';
@@ -85,6 +86,22 @@ function getInitialTheme(): ThemeMode {
   return 'light';
 }
 
+const VALID_UI_STYLES: UiStyle[] = ['editorial', 'cream-journal', 'marshmallow', 'grid-zine'];
+
+const THEME_BAR_COLORS: Record<UiStyle, { light: string; dark: string }> = {
+  editorial: { light: '#FCFBFA', dark: '#17181A' },
+  'cream-journal': { light: '#FFFBF0', dark: '#231B15' },
+  marshmallow: { light: '#FFFBFE', dark: '#1F1A2A' },
+  'grid-zine': { light: '#FAF9F4', dark: '#151A22' },
+};
+
+function getInitialUiStyle(): UiStyle {
+  if (typeof window === 'undefined') return 'editorial';
+  const saved = window.localStorage.getItem('ppm_ui_style') as UiStyle | null;
+  if (saved && VALID_UI_STYLES.includes(saved)) return saved;
+  return 'editorial';
+}
+
 function readInitialSlug(): string | null {
   if (typeof window === 'undefined') return null;
   const pathMatch = window.location.pathname.match(/^\/p\/([^/]+)/);
@@ -95,6 +112,7 @@ function readInitialSlug(): string | null {
 export function App() {
   const [locale, setLocale] = useState<Locale>(detectInitialLocale);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [uiStyle, setUiStyle] = useState<UiStyle>(getInitialUiStyle);
   const t = DICTIONARIES[locale];
   const { isOnline, canInstall, promptInstall } = usePwaStatus();
 
@@ -199,7 +217,7 @@ export function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Apply theme attribute to document root atomically (zero half-white transition flicker!)
+  // Apply theme & UI style attributes to document root atomically (zero transition flicker!)
   const toggleTheme = useCallback(() => {
     document.documentElement.classList.add('theme-switching');
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -210,11 +228,23 @@ export function App() {
     });
   }, []);
 
+  const handleChangeUiStyle = useCallback((next: UiStyle) => {
+    document.documentElement.classList.add('theme-switching');
+    setUiStyle(next);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.documentElement.classList.remove('theme-switching');
+      });
+    });
+  }, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.style = uiStyle;
     window.localStorage.setItem('ppm_theme', theme);
-    // Sync browser & PWA status-bar theme-color immediately with in-app Dark/Light mode
-    const color = theme === 'dark' ? '#17181A' : '#FCFBFA';
+    window.localStorage.setItem('ppm_ui_style', uiStyle);
+    // Sync browser & PWA status-bar theme-color immediately with active style + Dark/Light mode
+    const color = THEME_BAR_COLORS[uiStyle][theme];
     let dynamicMeta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (!dynamicMeta) {
       dynamicMeta = document.createElement('meta');
@@ -222,7 +252,7 @@ export function App() {
       document.head.appendChild(dynamicMeta);
     }
     dynamicMeta.setAttribute('content', color);
-  }, [theme]);
+  }, [theme, uiStyle]);
 
   // Persist locale
   useEffect(() => {
@@ -724,19 +754,18 @@ export function App() {
 
   const mobileTopActions = (
     <>
-      <button
-        type="button"
-        onClick={toggleTheme}
-        title={t.toggleTheme}
-        aria-label={t.toggleTheme}
-        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
-      >
-        {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
-      </button>
+      <StylePicker
+        t={t}
+        uiStyle={uiStyle}
+        onChangeStyle={handleChangeUiStyle}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        compactMobile
+      />
       <button
         type="button"
         onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
-        className={`flex h-11 items-center gap-1 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
+        className={`ui-control flex h-11 items-center gap-1 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
           drawerMode === 'create'
             ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
             : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
@@ -812,7 +841,7 @@ export function App() {
         {/* Desktop / Tablet Top-Right Minimal Instrument Controls */}
         <div className="pointer-events-auto hidden shrink-0 items-center gap-1.5 md:flex">
           {/* Locale Switcher */}
-          <div className="flex h-9 items-center overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11.5px] font-medium shadow-[var(--shadow-control)]">
+          <div className="ui-control flex h-9 items-center overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11.5px] font-medium shadow-[var(--shadow-control)]">
             {(
               [
                 { code: 'zh-TW', label: '繁' },
@@ -835,13 +864,21 @@ export function App() {
             ))}
           </div>
 
+          {/* UI Style Switcher (Classic Atlas / Cream Journal / Marshmallow / Grid Notebook) */}
+          <StylePicker
+            t={t}
+            uiStyle={uiStyle}
+            onChangeStyle={handleChangeUiStyle}
+            theme={theme}
+          />
+
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleTheme}
             title={t.toggleTheme}
             aria-label={t.toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
+            className="ui-control flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
           >
             {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
           </button>
@@ -852,7 +889,7 @@ export function App() {
             download="public-piano-map.geojson"
             title={t.exportGeoJson}
             aria-label={t.exportGeoJson}
-            className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)] lg:flex"
+            className="ui-control hidden h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)] lg:flex"
           >
             <DownloadIcon size={15} />
           </a>
@@ -864,7 +901,7 @@ export function App() {
             rel="noopener noreferrer"
             title="GitHub"
             aria-label="GitHub repository"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
+            className="ui-control flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] hover:bg-[var(--bg-hover)]"
           >
             <GitHubIcon size={15} />
           </a>
@@ -881,7 +918,7 @@ export function App() {
             }}
             title={t.passportTitle}
             aria-label={t.passportTitle}
-            className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
+            className={`ui-control flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
               drawerMode === 'passport'
                 ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -915,7 +952,7 @@ export function App() {
           <button
             type="button"
             onClick={drawerMode === 'create' ? () => setDrawerMode('browse') : handleStartCreate}
-            className={`flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] lg:px-3 ${
+            className={`ui-control flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] lg:px-3 ${
               drawerMode === 'create'
                 ? 'border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                 : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
@@ -981,7 +1018,7 @@ export function App() {
           desktopOpen ? 'translate-x-0' : '-translate-x-[calc(100%+20px)]'
         }`}
       >
-        <div className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)]">
+        <div className="ui-panel pointer-events-auto relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)]">
           <div className="atlas-scroll flex-1 overflow-y-auto">{renderPanelContent()}</div>
         </div>
 
@@ -991,7 +1028,7 @@ export function App() {
           onClick={() => setDesktopOpen((v) => !v)}
           title={desktopOpen ? t.closeDrawer : t.openDrawer}
           aria-label={desktopOpen ? t.closeDrawer : t.openDrawer}
-          className="pointer-events-auto absolute top-4 -right-8 flex h-10 w-8 items-center justify-center rounded-r-lg border border-l-0 border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          className="ui-tab-edge pointer-events-auto absolute top-4 -right-8 flex h-10 w-8 items-center justify-center rounded-r-lg border border-l-0 border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
         >
           <ChevronIcon
             size={15}
@@ -1007,7 +1044,7 @@ export function App() {
             desktopOpen ? 'md:left-[376px] lg:left-[428px]' : 'left-4'
           }`}
         >
-          <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 p-1 shadow-[var(--shadow-control)] backdrop-blur-sm lg:gap-1">
+          <div className="ui-chip pointer-events-auto flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/92 p-1 shadow-[var(--shadow-control)] backdrop-blur-sm lg:gap-1">
             {QUICK_REGIONS.map((reg) => (
               <button
                 key={reg.label}
@@ -1041,7 +1078,7 @@ export function App() {
                   ? '52dvh'
                   : '86dvh',
         }}
-        className={`safe-bottom-pad absolute right-0 bottom-0 left-0 z-30 flex flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:hidden ${
+        className={`ui-sheet safe-bottom-pad absolute right-0 bottom-0 left-0 z-30 flex flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:hidden ${
           sheetDragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
         }`}
       >

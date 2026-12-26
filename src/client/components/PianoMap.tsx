@@ -501,12 +501,12 @@ export function PianoMap({
           onClick={onLocateMe}
           title={locateLabel}
           aria-label={locateLabel}
-          className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:h-10 md:w-10"
+          className="ui-control flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] md:h-10 md:w-10"
         >
           <LocateIcon size={17} />
         </button>
 
-        <div className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-control)]">
+        <div className="ui-control flex flex-col overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-control)]">
           <button
             type="button"
             onClick={() => handleZoom(1.2)}

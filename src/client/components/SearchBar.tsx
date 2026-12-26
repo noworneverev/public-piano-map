@@ -195,7 +195,7 @@ export function SearchBar({
       {/* Row 1: Unified Brand + Search Input (+ Mobile top actions right beside search so filter row below stays 100% full-width!) */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <div className="flex h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 shadow-[var(--shadow-control)] transition focus-within:border-[var(--accent)]">
+          <div className="ui-control flex h-11 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 shadow-[var(--shadow-control)] transition focus-within:border-[var(--accent)]">
             <button
               type="button"
               onClick={onResetToWorld}
@@ -248,7 +248,7 @@ export function SearchBar({
 
           {/* Instant Multi-Track Dropdown: Matching Pianos + Worldwide Places */}
           {showDropdown && (
-            <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[60dvh] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] py-1.5 shadow-[var(--shadow-panel)]">
+            <div className="ui-popover atlas-scroll absolute top-[calc(100%+6px)] right-0 left-0 z-50 max-h-[60dvh] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] py-1.5 shadow-[var(--shadow-panel)]">
             {topPianos.length > 0 && (
               <div>
                 <div className="px-3 py-1 text-[10.5px] font-semibold tracking-[0.06em] text-[var(--ink-tertiary)] uppercase">
@@ -396,7 +396,7 @@ export function SearchBar({
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className={`flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
+          className={`ui-chip flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
             showMore || extraFilterCount > 0
               ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
               : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'
@@ -413,7 +413,7 @@ export function SearchBar({
 
         {/* Structured Advanced Filters Popover */}
         {showMore && (
-          <div className="atlas-scroll absolute top-[calc(100%+6px)] right-0 z-50 max-h-[calc(100dvh-136px)] w-[min(300px,calc(100vw-24px))] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-panel)]">
+          <div className="ui-popover atlas-scroll absolute top-[calc(100%+6px)] right-0 z-50 max-h-[calc(100dvh-136px)] w-[min(300px,calc(100vw-24px))] overflow-y-auto rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-3.5 shadow-[var(--shadow-panel)]">
             <div className="mb-2.5 flex items-center justify-between">
               <span className="text-[12px] font-semibold tracking-[0.04em] text-[var(--ink-secondary)] uppercase">
                 {t.moreFilters}
@@ -618,7 +618,7 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
+      className={`ui-chip flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium whitespace-nowrap shadow-[var(--shadow-control)] ${
         active
           ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
           : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]'

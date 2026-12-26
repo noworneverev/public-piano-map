@@ -185,3 +185,4 @@ export interface AuthUser {
 
 export type Locale = 'zh-TW' | 'en' | 'ja';
 export type ThemeMode = 'light' | 'dark';
+export type UiStyle = 'editorial' | 'cream-journal' | 'marshmallow' | 'grid-zine';
