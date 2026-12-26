@@ -52,29 +52,28 @@ export function getSavedNickname(): string {
   return window.localStorage.getItem(NICKNAME_STORAGE_KEY) ?? '';
 }
 
-export function saveNickname(name: string): void {
-  if (typeof window === 'undefined') return;
-  const trimmed = name.trim();
-  if (trimmed) {
-    window.localStorage.setItem(NICKNAME_STORAGE_KEY, trimmed);
-  } else {
-    window.localStorage.removeItem(NICKNAME_STORAGE_KEY);
-  }
-}
-
-export async function fetchAllPianos(): Promise<{ version: string; pianos: Piano[] }> {
-  const [baseRes, deltaRes] = await Promise.all([
+export async function fetchAllPianos(): Promise<{
+  version: string;
+  pianos: Piano[];
+  deltaOffline: boolean;
+}> {
+  const [baseSettled, deltaSettled] = await Promise.allSettled([
     fetch(baseAssetUrl('data/pianos-base.json'), { headers: { Accept: 'application/json' } }),
     fetch(apiUrl('/api/pianos/delta'), { headers: { Accept: 'application/json' } }),
   ]);
 
-  if (!baseRes.ok && !deltaRes.ok) {
-    throw new Error(`Failed to fetch pianos (${baseRes.status}/${deltaRes.status})`);
+  const baseRes = baseSettled.status === 'fulfilled' ? baseSettled.value : null;
+  const deltaRes = deltaSettled.status === 'fulfilled' ? deltaSettled.value : null;
+
+  if (!baseRes?.ok && !deltaRes?.ok) {
+    throw new Error(
+      `Failed to fetch pianos (${baseRes?.status ?? 'net'}/${deltaRes?.status ?? 'net'})`
+    );
   }
 
   const merged = new Map<string, Piano>();
 
-  if (baseRes.ok) {
+  if (baseRes?.ok) {
     const baseJson = (await baseRes.json()) as { pianos?: CompactBasePiano[] };
     for (const c of baseJson.pianos ?? []) {
       const p = fromCompactBasePiano(c);
@@ -83,18 +82,24 @@ export async function fetchAllPianos(): Promise<{ version: string; pianos: Piano
   }
 
   let version = '1';
-  if (deltaRes.ok) {
-    const deltaJson = (await deltaRes.json()) as { version?: string; pianos?: Piano[] };
-    version = deltaJson.version ?? '1';
-    // D1 community creations & edits override static baseline entries
-    for (const p of deltaJson.pianos ?? []) {
-      merged.set(p.id, p);
+  let deltaOffline = true;
+  if (deltaRes?.ok) {
+    try {
+      const deltaJson = (await deltaRes.json()) as { version?: string; pianos?: Piano[] };
+      version = deltaJson.version ?? '1';
+      deltaOffline = version === 'offline';
+      for (const p of deltaJson.pianos ?? []) {
+        merged.set(p.id, p);
+      }
+    } catch {
+      deltaOffline = true;
     }
   }
 
   return {
     version,
     pianos: Array.from(merged.values()),
+    deltaOffline,
   };
 }
 
@@ -212,44 +217,83 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
   return (await res.json()) as ReverseGeocodeResult;
 }
 
+async function decodeImageSource(
+  file: File
+): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        cleanup: () => bitmap.close(),
+      };
+    } catch {
+      // Fallback to HTMLImageElement for Safari / edge-case image encodings
+    }
+  }
+
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Unsupported image format (try JPG, PNG, or WebP)'));
+      el.src = url;
+    });
+    return {
+      source: img,
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      cleanup: () => URL.revokeObjectURL(url),
+    };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+
 /**
  * Compress any user photo (even 12MB phone photos) directly in the browser to
  * crisp WebP/JPEG (~45-120 KB, max 1080px) before uploading to D1.
  */
 export async function compressImageFile(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const maxEdge = 1080;
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const decoded = await decodeImageSource(file);
+  try {
+    const maxEdge = 1080;
+    const scale = Math.min(1, maxEdge / Math.max(decoded.width, decoded.height));
+    const width = Math.max(1, Math.round(decoded.width * scale));
+    const height = Math.max(1, Math.round(decoded.height * scale));
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    ctx.drawImage(decoded.source, 0, 0, width, height);
 
-  const tryEncode = (type: string, quality: number) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
+    const tryEncode = (type: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
 
-  // Prefer WebP; fall back to JPEG if unsupported
-  for (const [mime, q] of [
-    ['image/webp', 0.8],
-    ['image/webp', 0.62],
-    ['image/jpeg', 0.78],
-    ['image/jpeg', 0.6],
-  ] as const) {
-    const blob = await tryEncode(mime, q);
-    if (blob && blob.size > 0 && blob.size <= 320 * 1024) {
-      return blob;
+    for (const [mime, q] of [
+      ['image/webp', 0.8],
+      ['image/webp', 0.62],
+      ['image/jpeg', 0.78],
+      ['image/jpeg', 0.6],
+    ] as const) {
+      const blob = await tryEncode(mime, q);
+      if (blob && blob.size > 0 && blob.size <= 320 * 1024) {
+        return blob;
+      }
     }
-  }
 
-  const fallback = await tryEncode('image/jpeg', 0.5);
-  if (!fallback) throw new Error('Could not compress image');
-  return fallback;
+    const fallback = await tryEncode('image/jpeg', 0.5);
+    if (!fallback) throw new Error('Could not compress image');
+    return fallback;
+  } finally {
+    decoded.cleanup();
+  }
 }
 
 export async function fetchPianoPhotos(pianoId: string): Promise<PianoPhoto[]> {

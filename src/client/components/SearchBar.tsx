@@ -11,6 +11,7 @@ import {
   CloseIcon,
   GitHubIcon,
   GrandPianoIcon,
+  LocateIcon,
   PassportIcon,
   PianoKeysMark,
   PinPointIcon,
@@ -37,6 +38,7 @@ interface SearchBarProps {
   user?: AuthUser | null;
   onOpenPassport?: () => void;
   onSearchFocus?: () => void;
+  onNearbyOpenNow?: () => void;
 }
 
 export function SearchBar({
@@ -57,6 +59,7 @@ export function SearchBar({
   user,
   onOpenPassport,
   onSearchFocus,
+  onNearbyOpenNow,
 }: SearchBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -427,6 +430,19 @@ export function SearchBar({
             </div>
 
             <div className="space-y-2 text-[13px]">
+              {onNearbyOpenNow && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMore(false);
+                    onNearbyOpenNow();
+                  }}
+                  className="mb-1 flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--status-active)]/40 bg-[var(--status-active-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--status-active)] transition hover:opacity-90"
+                >
+                  <LocateIcon size={13.5} />
+                  <span>{t.nearbyOpenNow}</span>
+                </button>
+              )}
               {(playedCount > 0 || filters.playedOnly) && (
                 <ToggleRow
                   label={t.filterPlayedOnly}

@@ -96,6 +96,10 @@ export function PianoMap({
     return m;
   }, [pianos]);
 
+  // Always read latest Piano object inside long-lived DOM marker event listeners (fixes stale closure after edit!)
+  const pianoByIdRef = useRef(pianoById);
+  pianoByIdRef.current = pianoById;
+
   // Build spatial Supercluster index
   const clusterIndex = useMemo(() => {
     const idx = new Supercluster<ClusterProps>({
@@ -359,22 +363,28 @@ export function PianoMap({
         const isStale = freshness === 'aging' || freshness === 'stale';
 
         let marker = markersRef.current.get(key);
+        const targetType = piano.pianoType === 'grand' ? 'grand' : 'upright';
         if (!marker) {
+          const pianoId = piano.id;
           const el = document.createElement('button');
           el.type = 'button';
+          el.dataset.iconType = targetType;
           el.setAttribute('aria-label', piano.name);
           el.innerHTML = `<span class="piano-marker-badge">${
-            piano.pianoType === 'grand' ? GRAND_SVG : UPRIGHT_SVG
+            targetType === 'grand' ? GRAND_SVG : UPRIGHT_SVG
           }<span class="piano-marker-dot"></span></span>`;
 
           el.addEventListener('click', (e) => {
             e.stopPropagation();
-            callbacksRef.current.onSelectPiano(piano);
+            const latest = pianoByIdRef.current.get(pianoId);
+            if (latest) callbacksRef.current.onSelectPiano(latest);
           });
           el.addEventListener('mouseenter', () => {
-            callbacksRef.current.onHoverPiano(piano.id);
-            const pt = map.project([piano.lng, piano.lat]);
-            setHoverLabel({ piano, x: pt.x, y: pt.y });
+            const latest = pianoByIdRef.current.get(pianoId);
+            if (!latest) return;
+            callbacksRef.current.onHoverPiano(latest.id);
+            const pt = map.project([latest.lng, latest.lat]);
+            setHoverLabel({ piano: latest, x: pt.x, y: pt.y });
           });
           el.addEventListener('mouseleave', () => {
             callbacksRef.current.onHoverPiano(null);
@@ -387,6 +397,16 @@ export function PianoMap({
           markersRef.current.set(key, marker);
         } else {
           marker.setLngLat([piano.lng, piano.lat]);
+          const el = marker.getElement();
+          if (el.getAttribute('aria-label') !== piano.name) {
+            el.setAttribute('aria-label', piano.name);
+          }
+          if (el.dataset.iconType !== targetType) {
+            el.dataset.iconType = targetType;
+            el.innerHTML = `<span class="piano-marker-badge">${
+              targetType === 'grand' ? GRAND_SVG : UPRIGHT_SVG
+            }<span class="piano-marker-dot"></span></span>`;
+          }
         }
 
         const el = marker.getElement();

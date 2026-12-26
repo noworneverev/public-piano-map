@@ -1,14 +1,5 @@
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut as fbSignOut,
-  type Auth,
-  type User,
-} from 'firebase/auth';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth, User } from 'firebase/auth';
 import type { AuthUser } from '../../shared/types';
 
 // Public Firebase Web Client config (safe for frontend; backend verifies RS256 ID Tokens)
@@ -27,16 +18,38 @@ const firebaseConfig = {
     '1:930197925318:web:e34d0514167d17120f96c7',
 };
 
+const AUTH_HINT_KEY = 'ppm_auth_hint_v1';
+const REDIRECT_PENDING_KEY = 'ppm_auth_redirect_v1';
+
+type AuthListener = (user: AuthUser | null) => void;
+const listeners = new Set<AuthListener>();
+
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
+let authLoadPromise: Promise<Auth | null> | null = null;
+let authSubscribed = false;
+let latestUser: AuthUser | null = null;
 
-function getFirebaseAuth(): Auth | null {
-  if (typeof window === 'undefined') return null;
-  if (!authInstance) {
-    appInstance = getApps()[0] ?? initializeApp(firebaseConfig);
-    authInstance = getAuth(appInstance);
+function setAuthHint(active: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (active) window.localStorage.setItem(AUTH_HINT_KEY, '1');
+    else window.localStorage.removeItem(AUTH_HINT_KEY);
+  } catch {
+    // ignore storage quota errors
   }
-  return authInstance;
+}
+
+function hasAuthHint(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return (
+      window.localStorage.getItem(AUTH_HINT_KEY) === '1' ||
+      window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function mapFirebaseUser(user: User | null): AuthUser | null {
@@ -49,19 +62,79 @@ export function mapFirebaseUser(user: User | null): AuthUser | null {
   };
 }
 
-export function subscribeAuth(cb: (user: AuthUser | null) => void): () => void {
-  const auth = getFirebaseAuth();
-  if (!auth) {
+function notifyListeners(nextUser: AuthUser | null) {
+  latestUser = nextUser;
+  for (const cb of listeners) cb(nextUser);
+}
+
+/**
+ * Dynamically loads Firebase Auth SDK only when needed (returning signed-in user or user clicks Sign In),
+ * keeping ~250 KB of Firebase Auth completely out of the initial page bundle for casual map visitors!
+ */
+async function loadFirebaseAuth(): Promise<Auth | null> {
+  if (typeof window === 'undefined') return null;
+  if (authInstance) return authInstance;
+  if (authLoadPromise) return authLoadPromise;
+
+  authLoadPromise = (async () => {
+    const [{ initializeApp, getApps }, authMod] = await Promise.all([
+      import('firebase/app'),
+      import('firebase/auth'),
+    ]);
+    appInstance = getApps()[0] ?? initializeApp(firebaseConfig);
+    authInstance = authMod.getAuth(appInstance);
+
+    if (!authSubscribed) {
+      authSubscribed = true;
+      authMod.onAuthStateChanged(authInstance, (fbUser) => {
+        const mapped = mapFirebaseUser(fbUser);
+        setAuthHint(Boolean(mapped));
+        notifyListeners(mapped);
+      });
+
+      // Handle returning iOS PWA / Safari redirect auth cleanly
+      try {
+        if (window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1') {
+          window.sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+          const redir = await authMod.getRedirectResult(authInstance);
+          if (redir?.user) {
+            const mapped = mapFirebaseUser(redir.user);
+            setAuthHint(true);
+            notifyListeners(mapped);
+          }
+        }
+      } catch {
+        // Non-fatal; user remains in local-first mode
+      }
+    }
+
+    return authInstance;
+  })();
+
+  return authLoadPromise;
+}
+
+export function subscribeAuth(cb: AuthListener): () => void {
+  listeners.add(cb);
+
+  if (authInstance) {
+    cb(latestUser);
+  } else if (hasAuthHint()) {
+    // Returning authenticated user — load Firebase Auth seamlessly in the background
+    void loadFirebaseAuth();
+  } else {
+    // First-time / anonymous visitor: stay instant with zero Firebase SDK download!
     cb(null);
-    return () => {};
   }
-  return onAuthStateChanged(auth, (fbUser) => {
-    cb(mapFirebaseUser(fbUser));
-  });
+
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
 export async function getCurrentIdToken(forceRefresh = false): Promise<string | null> {
-  const auth = getFirebaseAuth();
+  if (!authInstance && !hasAuthHint()) return null;
+  const auth = await loadFirebaseAuth();
   if (!auth?.currentUser) return null;
   try {
     return await auth.currentUser.getIdToken(forceRefresh);
@@ -71,21 +144,31 @@ export async function getCurrentIdToken(forceRefresh = false): Promise<string | 
 }
 
 export async function signInWithGoogle(): Promise<AuthUser | null> {
-  const auth = getFirebaseAuth();
+  const auth = await loadFirebaseAuth();
   if (!auth) return null;
+
+  const { GoogleAuthProvider, signInWithPopup, signInWithRedirect } = await import(
+    'firebase/auth'
+  );
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
 
   try {
     const result = await signInWithPopup(auth, provider);
-    return mapFirebaseUser(result.user);
+    const mapped = mapFirebaseUser(result.user);
+    setAuthHint(Boolean(mapped));
+    return mapped;
   } catch (err) {
     const code = (err as { code?: string })?.code ?? '';
-    // On mobile PWA / strict Safari where popups are blocked, fall back smoothly to redirect
     if (
       code === 'auth/popup-blocked' ||
       code === 'auth/operation-not-supported-in-this-environment'
     ) {
+      try {
+        window.sessionStorage.setItem(REDIRECT_PENDING_KEY, '1');
+      } catch {
+        // ignore
+      }
       await signInWithRedirect(auth, provider);
       return null;
     }
@@ -97,7 +180,11 @@ export async function signInWithGoogle(): Promise<AuthUser | null> {
 }
 
 export async function signOutGoogle(): Promise<void> {
-  const auth = getFirebaseAuth();
-  if (!auth) return;
-  await fbSignOut(auth);
+  setAuthHint(false);
+  if (!authInstance) {
+    notifyListeners(null);
+    return;
+  }
+  const { signOut } = await import('firebase/auth');
+  await signOut(authInstance);
 }

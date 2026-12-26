@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatDistance, haversineKm } from '../../shared/hours';
 import type {
   AccessType,
   IssueTag,
@@ -24,9 +25,12 @@ interface PianoEditorProps {
   mode: 'create' | 'edit';
   initialPiano?: Piano;
   coords: { lat: number; lng: number };
+  existingPianos?: Piano[];
+  onSelectExisting?: (piano: Piano) => void;
   onCancel: () => void;
   onSaved: (piano: Piano) => void;
   onAdjustPinOnMap?: () => void;
+  onToast?: (message: string) => void;
 }
 
 const ALL_ISSUES: IssueTag[] = [
@@ -67,9 +71,12 @@ export function PianoEditor({
   mode,
   initialPiano,
   coords,
+  existingPianos,
+  onSelectExisting,
   onCancel,
   onSaved,
   onAdjustPinOnMap,
+  onToast,
 }: PianoEditorProps) {
   // Core 5 effortless fields visible by default
   const [name, setName] = useState(initialPiano?.name ?? '');
@@ -78,12 +85,13 @@ export function PianoEditor({
   const [status, setStatus] = useState<PianoStatus>(initialPiano?.status ?? 'active');
   const [is24h, setIs24h] = useState(Boolean(initialPiano?.hours.is24h));
   const [hoursText, setHoursText] = useState(initialPiano?.hours.summary ?? '');
+  const [hoursTouched, setHoursTouched] = useState(false);
   const [conditionRating, setConditionRating] = useState<number | null>(
     initialPiano?.conditionRating ?? null
   );
-  const [notes, setNotes] = useState(
-    initialPiano?.conditionNotes || initialPiano?.rules.notes || ''
-  );
+  // Keep conditionNotes strictly decoupled from rules.notes so editing never duplicates rules.notes!
+  const [notes, setNotes] = useState(initialPiano?.conditionNotes ?? '');
+  const [rulesNotes, setRulesNotes] = useState(initialPiano?.rules.notes ?? '');
 
   // Direct photo upload right inside editor
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -137,6 +145,58 @@ export function PianoEditor({
   const [geocoding, setGeocoding] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Proximity duplicate detector in Create mode (flags active pianos within 150 m)
+  const nearbyDuplicate = useMemo(() => {
+    if (mode !== 'create' || !existingPianos || existingPianos.length === 0) return null;
+    let closest: { piano: Piano; km: number } | null = null;
+    for (const p of existingPianos) {
+      if (p.status === 'removed') continue;
+      if (Math.abs(p.lat - coords.lat) > 0.002 || Math.abs(p.lng - coords.lng) > 0.003) continue;
+      const km = haversineKm(coords.lat, coords.lng, p.lat, p.lng);
+      if (km <= 0.15 && (!closest || km < closest.km)) {
+        closest = { piano: p, km };
+      }
+    }
+    return closest;
+  }, [mode, existingPianos, coords.lat, coords.lng]);
+
+  const isDirty = useMemo(() => {
+    if (mode === 'create') {
+      return Boolean(name.trim() || microLocation.trim() || notes.trim() || pendingPhoto);
+    }
+    if (!initialPiano) return false;
+    return (
+      name !== initialPiano.name ||
+      microLocation !== initialPiano.microLocation ||
+      pianoType !== initialPiano.pianoType ||
+      status !== initialPiano.status ||
+      hoursTouched ||
+      conditionRating !== initialPiano.conditionRating ||
+      notes !== (initialPiano.conditionNotes ?? '') ||
+      rulesNotes !== (initialPiano.rules.notes ?? '') ||
+      Boolean(pendingPhoto)
+    );
+  }, [
+    mode,
+    initialPiano,
+    name,
+    microLocation,
+    pianoType,
+    status,
+    hoursTouched,
+    conditionRating,
+    notes,
+    rulesNotes,
+    pendingPhoto,
+  ]);
+
+  const handleRequestCancel = () => {
+    if (isDirty && !window.confirm(t.discardChangesConfirm)) {
+      return;
+    }
+    onCancel();
+  };
 
   useEffect(() => {
     return () => {
@@ -200,7 +260,11 @@ export function PianoEditor({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const hoursObj = parseSimpleHoursInput(hoursText, is24h, initialPiano?.hours.note);
+    // Preserve complex per-day hours (e.g., Tuesday closures / weekend schedules) unless user actually edited hours!
+    const hoursObj =
+      mode === 'edit' && !hoursTouched && initialPiano
+        ? initialPiano.hours
+        : parseSimpleHoursInput(hoursText, is24h, initialPiano?.hours.note);
 
     const payload: PianoEditableFields = {
       name: name.trim(),
@@ -232,7 +296,7 @@ export function PianoEditor({
         singingAllowed,
         filmingAllowed,
         weatherDependent,
-        notes: initialPiano?.rules.notes ?? null,
+        notes: rulesNotes.trim() || null,
       },
       hours: hoursObj,
       photoUrl: initialPiano?.photoUrl ?? null,
@@ -256,9 +320,14 @@ export function PianoEditor({
               expectedVersion: initialPiano!.version,
             });
 
+      // Never leave form stuck in Create mode if piano succeeded but optional photo failed (prevents duplicate pianos!)
       if (pendingPhoto) {
-        const uploaded = await uploadPianoPhotoApi(saved.id, pendingPhoto);
-        saved = uploaded.piano;
+        try {
+          const uploaded = await uploadPianoPhotoApi(saved.id, pendingPhoto);
+          saved = uploaded.piano;
+        } catch {
+          onToast?.(t.photoUploadRetryHint);
+        }
       }
 
       onSaved(saved);
@@ -276,7 +345,7 @@ export function PianoEditor({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={onCancel}
+            onClick={handleRequestCancel}
             aria-label={t.cancel}
             className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           >
@@ -294,6 +363,26 @@ export function PianoEditor({
 
       {/* Focused Essential Fields (Only 5 simple blocks!) */}
       <div className="atlas-scroll flex-1 space-y-4 overflow-y-auto px-4 py-4 text-[12.5px]">
+        {nearbyDuplicate && (
+          <div className="rounded-md border border-[var(--status-limited)]/45 bg-[var(--status-limited-soft)] px-3 py-2.5 text-[12px]">
+            <div className="font-medium text-[var(--status-limited)]">
+              {t.nearbyDuplicateWarning(
+                formatDistance(nearbyDuplicate.km),
+                nearbyDuplicate.piano.name
+              )}
+            </div>
+            {onSelectExisting && (
+              <button
+                type="button"
+                onClick={() => onSelectExisting(nearbyDuplicate.piano)}
+                className="mt-1.5 text-[11.5px] font-semibold text-[var(--ink-primary)] underline underline-offset-2 hover:text-[var(--accent)]"
+              >
+                {t.openExistingPiano} →
+              </button>
+            )}
+          </div>
+        )}
+
         {mode === 'edit' && (
           <div className="flex items-center justify-between gap-2 rounded-md bg-[var(--bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--ink-secondary)]">
             <span>{t.dragPinHint}</span>
@@ -420,7 +509,10 @@ export function PianoEditor({
                 type="text"
                 disabled={is24h}
                 value={is24h ? '00:00–24:00' : hoursText}
-                onChange={(e) => setHoursText(e.target.value)}
+                onChange={(e) => {
+                  setHoursTouched(true);
+                  setHoursText(e.target.value);
+                }}
                 placeholder={t.fieldHoursPlaceholder}
                 className="editor-input font-mono-tabular disabled:opacity-60"
               />
@@ -430,7 +522,10 @@ export function PianoEditor({
             <input
               type="checkbox"
               checked={is24h}
-              onChange={(e) => setIs24h(e.target.checked)}
+              onChange={(e) => {
+                setHoursTouched(true);
+                setIs24h(e.target.checked);
+              }}
               className="h-3.5 w-3.5 accent-[var(--accent)]"
             />
             <span>{t.fieldIs24h}</span>
@@ -607,6 +702,16 @@ export function PianoEditor({
                 />
               </div>
 
+              <Field label={t.fieldRulesNotes}>
+                <textarea
+                  rows={2}
+                  value={rulesNotes}
+                  onChange={(e) => setRulesNotes(e.target.value)}
+                  placeholder={t.fieldRulesNotesPlaceholder}
+                  className="editor-input"
+                />
+              </Field>
+
               <Field label={t.fieldSourceUrl}>
                 <input
                   type="url"
@@ -708,7 +813,7 @@ export function PianoEditor({
       <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={handleRequestCancel}
           className="h-9 rounded-md border border-[var(--border-hairline)] px-3.5 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
         >
           {t.cancel}

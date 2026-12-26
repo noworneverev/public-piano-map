@@ -2,24 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { computeFreshness, computeOpenState, getDaysSince } from '../../shared/hours';
 import type {
   AuthUser,
-  IssueTag,
+  Locale,
   Piano,
   PianoCheckin,
   PianoPhoto,
-  PianoRevision,
-  PianoStatus,
 } from '../../shared/types';
 import {
   fetchPianoCheckins,
   fetchPianoPhotos,
-  fetchPianoRevisions,
-  getSavedNickname,
   resolveMediaUrl,
-  revertPianoApi,
   uploadPianoPhotoApi,
-  verifyPianoApi,
 } from '../lib/api';
 import type { Translations } from '../lib/i18n';
+import { exportPianoShareCardPng } from '../lib/pianoShareCard';
 import {
   ArrowLeftIcon,
   CameraIcon,
@@ -27,6 +22,7 @@ import {
   ClockIcon,
   CloseIcon,
   CompassIcon,
+  DownloadIcon,
   EditIcon,
   ExternalLinkIcon,
   FlagIcon,
@@ -34,12 +30,14 @@ import {
   GrandPianoIcon,
   HistoryIcon,
   LinkIcon,
-  UndoIcon,
   UprightPianoIcon,
 } from './Icons';
+import { QuickReportForm } from './QuickReportForm';
+import { RevisionHistoryPanel } from './RevisionHistoryPanel';
 
 interface PianoDetailProps {
   t: Translations;
+  locale: Locale;
   piano: Piano;
   user: AuthUser | null;
   myCheckinCount: number;
@@ -51,17 +49,9 @@ interface PianoDetailProps {
   onToast: (message: string) => void;
 }
 
-const ALL_ISSUES: IssueTag[] = [
-  'out_of_tune',
-  'sticky_keys',
-  'dead_keys',
-  'broken_pedal',
-  'volume_muted',
-  'weather_wear',
-];
-
 export function PianoDetail({
   t,
+  locale,
   piano,
   user,
   myCheckinCount,
@@ -73,27 +63,18 @@ export function PianoDetail({
   onToast,
 }: PianoDetailProps) {
   const [tab, setTab] = useState<'overview' | 'history'>('overview');
-  const [verifying, setVerifying] = useState(false);
   const [showCheckinTray, setShowCheckinTray] = useState(false);
   const [piecePlayed, setPiecePlayed] = useState('');
   const [checkinNote, setCheckinNote] = useState('');
   const [submittingCheckin, setSubmittingCheckin] = useState(false);
   const [recentCheckins, setRecentCheckins] = useState<PianoCheckin[]>([]);
   const [showReport, setShowReport] = useState(false);
-  const [reportStatus, setReportStatus] = useState<PianoStatus>(piano.status);
-  const [reportRating, setReportRating] = useState<number>(piano.conditionRating ?? 4);
-  const [reportIssues, setReportIssues] = useState<IssueTag[]>(piano.issueTags);
-  const [reportNotes, setReportNotes] = useState<string>('');
-  const [reportError, setReportError] = useState<string | null>(null);
 
   const [photos, setPhotos] = useState<PianoPhoto[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-
-  const [revisions, setRevisions] = useState<PianoRevision[]>([]);
-  const [loadingRev, setLoadingRev] = useState(false);
-  const [revertingId, setRevertingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -102,11 +83,6 @@ export function PianoDetail({
     setPiecePlayed('');
     setCheckinNote('');
     setShowReport(false);
-    setReportStatus(piano.status);
-    setReportRating(piano.conditionRating ?? 4);
-    setReportIssues(piano.issueTags);
-    setReportNotes('');
-    setReportError(null);
 
     let active = true;
     fetchPianoPhotos(piano.id).then((list) => {
@@ -119,15 +95,6 @@ export function PianoDetail({
       active = false;
     };
   }, [piano.id, piano.version]);
-
-  useEffect(() => {
-    if (tab !== 'history') return;
-    setLoadingRev(true);
-    fetchPianoRevisions(piano.id)
-      .then((list) => setRevisions(list))
-      .catch(() => setRevisions([]))
-      .finally(() => setLoadingRev(false));
-  }, [tab, piano.id, piano.version]);
 
   useEffect(() => {
     if (!lightboxUrl) return;
@@ -189,44 +156,16 @@ export function PianoDetail({
     }
   };
 
-  const handleSubmitReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setVerifying(true);
-    setReportError(null);
+  const handleExportShareCard = async () => {
+    if (exportingCard) return;
+    setExportingCard(true);
     try {
-      const trimmedNote = reportNotes.trim();
-      const updated = await verifyPianoApi(piano.id, {
-        status: reportStatus,
-        conditionRating: reportStatus === 'removed' ? null : reportRating,
-        ...(trimmedNote ? { conditionNotes: trimmedNote } : {}),
-        issueTags: reportIssues,
-        editorName: getSavedNickname() || undefined,
-        summary: `Updated status (${t.statusLabel[reportStatus]})`,
-      });
-      onPianoUpdated(updated);
-      setShowReport(false);
-      onToast(t.verifiedThanks);
-    } catch (err) {
-      setReportError((err as Error).message);
+      await exportPianoShareCardPng(piano, t, locale);
+      onToast(t.shareCardDownloaded);
+    } catch {
+      onToast(t.exportFailed);
     } finally {
-      setVerifying(false);
-    }
-  };
-
-  const handleRevert = async (revisionId: string) => {
-    setRevertingId(revisionId);
-    try {
-      const updated = await revertPianoApi(
-        piano.id,
-        revisionId,
-        getSavedNickname() || undefined
-      );
-      onPianoUpdated(updated);
-      onToast(t.revertedToast);
-    } catch (err) {
-      onToast((err as Error).message);
-    } finally {
-      setRevertingId(null);
+      setExportingCard(false);
     }
   };
 
@@ -564,125 +503,16 @@ export function PianoDetail({
 
         {/* Inline Quick Condition Report */}
         {showReport && (
-          <form
-            onSubmit={handleSubmitReport}
-            className="mt-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-[12.5px]"
-          >
-            <div className="font-semibold text-[var(--ink-primary)]">{t.reportDialogTitle}</div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-              {(['active', 'limited', 'temporarily_closed', 'removed'] as PianoStatus[]).map(
-                (st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setReportStatus(st)}
-                    className={`rounded border px-2 py-1.5 text-[11.5px] font-medium transition ${
-                      reportStatus === st
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {t.statusLabel[st]}
-                  </button>
-                )
-              )}
-            </div>
-
-            {reportStatus !== 'removed' && (
-              <>
-                <div className="mt-2.5">
-                  <div className="mb-1 flex items-center justify-between text-[11.5px] text-[var(--ink-secondary)]">
-                    <span>{t.tuningRating}</span>
-                    <span className="font-mono-tabular font-medium text-[var(--ink-primary)]">
-                      {reportRating}/5 · {t.conditionScale[reportRating]}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setReportRating(n)}
-                        className={`font-mono-tabular h-7 rounded border text-[12px] font-medium ${
-                          reportRating === n
-                            ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
-                        }`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-2.5">
-                  <div className="mb-1 text-[11px] font-medium text-[var(--ink-secondary)]">
-                    {t.knownIssues}
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {ALL_ISSUES.map((tag) => {
-                      const active = reportIssues.includes(tag);
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() =>
-                            setReportIssues(
-                              active
-                                ? reportIssues.filter((x) => x !== tag)
-                                : [...reportIssues, tag]
-                            )
-                          }
-                          className={`truncate rounded-md border px-2 py-1 text-center text-[11px] transition ${
-                            active
-                              ? 'border-[var(--status-limited)] bg-[var(--status-limited-soft)] font-medium text-[var(--status-limited)]'
-                              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
-                          }`}
-                        >
-                          {t.issueLabel[tag]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-
-            <label className="mt-2.5 block">
-              <div className="mb-1 text-[11px] font-medium text-[var(--ink-secondary)]">
-                {t.reportNoteLabel}
-              </div>
-              <textarea
-                rows={2}
-                value={reportNotes}
-                onChange={(e) => setReportNotes(e.target.value)}
-                placeholder={t.quickNotePlaceholder}
-                className="editor-input"
-              />
-            </label>
-
-            {reportError && (
-              <div className="mt-2 text-[11.5px] text-[var(--status-removed)]">{reportError}</div>
-            )}
-
-            <div className="mt-2.5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowReport(false)}
-                className="rounded px-2.5 py-1 text-[12px] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="submit"
-                disabled={verifying}
-                className="rounded bg-[var(--accent)] px-3 py-1 text-[12px] font-medium text-white hover:bg-[var(--accent-hover)]"
-              >
-                {verifying ? t.saving : t.submitReport}
-              </button>
-            </div>
-          </form>
+          <QuickReportForm
+            t={t}
+            piano={piano}
+            onCancel={() => setShowReport(false)}
+            onSubmitted={(updated) => {
+              onPianoUpdated(updated);
+              setShowReport(false);
+              onToast(t.verifiedThanks);
+            }}
+          />
         )}
       </div>
 
@@ -741,6 +571,15 @@ export function PianoDetail({
               >
                 <LinkIcon size={13} className="text-[var(--ink-tertiary)]" />
                 <span>{copied ? t.linkCopied : t.copyLink}</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingCard}
+                onClick={handleExportShareCard}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              >
+                <DownloadIcon size={13} className="text-[var(--ink-tertiary)]" />
+                <span>{t.shareCardBtn}</span>
               </button>
             </div>
           </section>
@@ -968,76 +807,13 @@ export function PianoDetail({
           )}
         </div>
       ) : (
-        /* Revision History & 1-Click Restore */
-        <div className="px-4 py-3.5">
-          <div className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
-            {t.revisionHistoryTitle}
-          </div>
-
-          {loadingRev ? (
-            <div className="mt-3 space-y-2">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-14 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
-              ))}
-            </div>
-          ) : revisions.length === 0 ? (
-            <div className="mt-3 text-[12.5px] text-[var(--ink-tertiary)]">{t.noRevisions}</div>
-          ) : (
-            <ol className="mt-3 space-y-2">
-              {revisions.map((rev, idx) => (
-                <li
-                  key={rev.id}
-                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--ink-primary)]">
-                        v{rev.version}
-                      </span>
-                      <span className="text-[12px] font-medium text-[var(--ink-primary)]">
-                        {t.actionLabel[rev.action] ?? rev.action}
-                      </span>
-                    </div>
-                    <span className="font-mono-tabular text-[10.5px] text-[var(--ink-tertiary)]">
-                      {new Date(rev.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  {rev.summary && (
-                    <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">{rev.summary}</p>
-                  )}
-
-                  {rev.changedFields.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {rev.changedFields.slice(0, 6).map((field) => (
-                        <span
-                          key={field}
-                          className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ink-tertiary)]"
-                        >
-                          {field}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {idx > 0 && rev.afterData && (
-                    <div className="mt-2 border-t border-[var(--border-hairline)] pt-2">
-                      <button
-                        type="button"
-                        disabled={revertingId === rev.id}
-                        onClick={() => handleRevert(rev.id)}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent)] hover:underline disabled:opacity-50"
-                      >
-                        <UndoIcon size={12} />
-                        <span>{revertingId === rev.id ? t.reverting : t.revertToVersion}</span>
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        <RevisionHistoryPanel
+          t={t}
+          pianoId={piano.id}
+          pianoVersion={piano.version}
+          onReverted={onPianoUpdated}
+          onToast={onToast}
+        />
       )}
 
       {/* Fullscreen Photo Lightbox */}

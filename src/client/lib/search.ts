@@ -1,25 +1,20 @@
 import { computeFreshness, computeOpenState, haversineKm } from '../../shared/hours';
 import type { Piano, SearchFilters } from '../../shared/types';
 
-// Traditional <-> Simplified Chinese high-frequency bridge for piano & transit search
-const CJK_S2T: Record<string, string> = {
-  车: '車', 站: '站', 钢: '鋼', 琴: '琴', 台: '臺', 北: '北', 广: '廣', 场: '場',
-  机: '機', 厅: '廳', 铁: '鐵', 园: '園', 卫: '衛', 营: '營', 丽: '麗', 岛: '島',
-  莲: '蓮', 桥: '橋', 东: '東', 华: '華', 国: '國', 际: '際', 乐: '樂', 馆: '館',
-  湾: '灣', 门: '門', 开: '開', 关: '關', 楼: '樓', 层: '層', 区: '區', 滨: '濱',
-  风: '風', 点: '點', 号: '號', 时: '時', 间: '間', 进: '進', 验: '驗', 远: '遠',
-  涩: '澀', 澁: '澀', 横: '橫', 广島: '廣島', 伦: '倫', 敦: '敦', 纽: '紐', 约: '約',
-  旧: '舊', 温: '溫', 维: '維', 纳: '納', 苏: '蘇', 尔: '爾', 墨: '墨', 尔本: '爾本',
-  雪: '雪', 梨: '梨', 悉: '悉', 尼: '尼', 龙: '龍', 港: '港', 艺: '藝', 术: '術',
-  厅堂: '廳堂', 駅: '驛', 臺: '台',
-};
-
-// Normalize Traditional '臺' -> '台' as well so both match
+// Pure single-character Simplified Chinese & Japanese Shinjitai -> Canonical Traditional map
 const CJK_CANON: Record<string, string> = {
-  ...CJK_S2T,
-  臺: '台',
-  駅: '駅',
-  渋谷: '渋谷',
+  // Simplified Chinese -> Traditional
+  车: '車', 钢: '鋼', 广: '廣', 场: '場', 机: '機', 厅: '廳', 铁: '鐵', 园: '園',
+  卫: '衛', 营: '營', 丽: '麗', 岛: '島', 莲: '蓮', 桥: '橋', 东: '東', 华: '華',
+  国: '國', 际: '際', 乐: '樂', 馆: '館', 湾: '灣', 门: '門', 开: '開', 关: '關',
+  楼: '樓', 层: '層', 区: '區', 滨: '濱', 风: '風', 点: '點', 号: '號', 时: '時',
+  间: '間', 进: '進', 验: '驗', 远: '遠', 涩: '澀', 横: '橫', 伦: '倫', 约: '約',
+  旧: '舊', 温: '溫', 维: '維', 纳: '納', 苏: '蘇', 尔: '爾', 龙: '龍', 艺: '藝',
+  术: '術', 县: '縣', 镇: '鎮', 线: '線',
+  // Japanese Shinjitai & Traditional variant unification
+  臺: '台', 駅: '站', 広: '廣', 渋: '澀', 澁: '澀', 浜: '濱', 桜: '櫻', 沢: '澤',
+  庁: '廳', 楽: '樂', 鉄: '鐵', 県: '縣', 芸: '藝', 学: '學', 売: '賣',
+  図: '圖', 辺: '邊', 浅: '淺', 関: '關', 栄: '榮', 豊: '豐', 滝: '瀧',
 };
 
 // Katakana to Hiragana conversion
@@ -29,31 +24,36 @@ function katakanaToHiragana(str: string): string {
   );
 }
 
-// Compact Hiragana -> Hepburn Romaji converter so Romaji searches match Kana titles/aliases
+// Compact Hiragana -> Hepburn Romaji converter (includes foreign loanword digraphs like ヴェ/ウィ/ティ/ファ)
 const DIGRAPH_ROMAJI: Record<string, string> = {
-  きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo', しゃ: 'sha', しゅ: 'shu', しょ: 'sho',
-  ちゃ: 'cha', ちゅ: 'chu', ちょ: 'cho', にゃ: 'nya', にゅ: 'nyu', にょ: 'nyo',
+  きゃ: 'kya', きゅ: 'kyu', きょ: 'kyo', しゃ: 'sha', しゅ: 'shu', しょ: 'sho', しぇ: 'she',
+  ちゃ: 'cha', ちゅ: 'chu', ちょ: 'cho', ちぇ: 'che', にゃ: 'nya', にゅ: 'nyu', にょ: 'nyo',
   ひゃ: 'hya', ひゅ: 'hyu', ひょ: 'hyo', みゃ: 'mya', みゅ: 'myu', みょ: 'myo',
   りゃ: 'rya', りゅ: 'ryu', りょ: 'ryo', ぎゃ: 'gya', ぎゅ: 'gyu', ぎょ: 'gyo',
-  じゃ: 'ja', じゅ: 'ju', じょ: 'jo', びゃ: 'bya', びゅ: 'byu', びょ: 'byo',
+  じゃ: 'ja', じゅ: 'ju', じょ: 'jo', じぇ: 'je', びゃ: 'bya', びゅ: 'byu', びょ: 'byo',
   ぴゃ: 'pya', ぴゅ: 'pyu', ぴょ: 'pyo',
+  うぃ: 'wi', うぇ: 'we', うぉ: 'wo',
+  ゔぁ: 'va', ゔぃ: 'vi', ゔぇ: 've', ゔぉ: 'vo',
+  ふぁ: 'fa', ふぃ: 'fi', ふぇ: 'fe', ふぉ: 'fo',
+  てぃ: 'ti', でぃ: 'di', つぁ: 'tsa',
 };
 
 const KANA_ROMAJI: Record<string, string> = {
   あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o',
+  ぁ: 'a', ぃ: 'i', ぅ: 'u', ぇ: 'e', ぉ: 'o',
   か: 'ka', き: 'ki', く: 'ku', け: 'ke', こ: 'ko',
   さ: 'sa', し: 'shi', す: 'su', せ: 'se', そ: 'so',
   た: 'ta', ち: 'chi', つ: 'tsu', て: 'te', と: 'to',
   な: 'na', に: 'ni', ぬ: 'nu', ね: 'ne', の: 'no',
   は: 'ha', ひ: 'hi', ふ: 'fu', へ: 'he', ほ: 'ho',
   ま: 'ma', み: 'mi', む: 'mu', め: 'me', も: 'mo',
-  や: 'ya', ゆ: 'yu', よ: 'yo',
+  や: 'ya', ゆ: 'yu', よ: 'yo', ゃ: 'ya', ゅ: 'yu', ょ: 'yo',
   ら: 'ra', り: 'ri', る: 'ru', れ: 're', ろ: 'ro',
-  わ: 'wa', を: 'wo', ん: 'n',
+  わ: 'wa', を: 'wo', ん: 'n', ゔ: 'v',
   が: 'ga', ぎ: 'gi', ぐ: 'gu', げ: 'ge', ご: 'go',
   ざ: 'za', じ: 'ji', ず: 'zu', ぜ: 'ze', ぞ: 'zo',
   だ: 'da', ぢ: 'ji', づ: 'zu', で: 'de', ど: 'do',
-  ば: 'ba', び: 'bi', ぶ: 'bu', べ: 'be', ボ: 'bo', ぼ: 'bo',
+  ば: 'ba', び: 'bi', ぶ: 'bu', べ: 'be', ぼ: 'bo',
   ぱ: 'pa', ぴ: 'pi', ぷ: 'pu', ぺ: 'pe', ぽ: 'po',
   ー: '',
 };
@@ -334,6 +334,21 @@ export function filterAndRankPianos(
   });
 
   return results;
+}
+
+export function filterScoredByBounds(
+  items: ScoredPiano[],
+  bounds: MapBoundsBox | null
+): ScoredPiano[] {
+  if (!bounds) return items;
+  return items.filter(({ piano }) => {
+    const inLat = piano.lat >= bounds.south && piano.lat <= bounds.north;
+    const inLng =
+      bounds.west <= bounds.east
+        ? piano.lng >= bounds.west && piano.lng <= bounds.east
+        : piano.lng >= bounds.west || piano.lng <= bounds.east;
+    return inLat && inLng;
+  });
 }
 
 export interface PlaceSuggestion {

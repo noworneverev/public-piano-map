@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { AuthUser, Piano, PianoCheckin } from '../../shared/types';
 import type { Translations } from '../lib/i18n';
 import {
   ArrowLeftIcon,
   BookOpenIcon,
+  DownloadIcon,
   GoogleMark,
   GrandPianoIcon,
   PianoKeysMark,
@@ -20,6 +21,8 @@ interface PassportViewProps {
   playedOnly: boolean;
   onTogglePlayedOnly: () => void;
   onOpenBooklet: () => void;
+  onExportBackup: () => void;
+  onImportBackup: (rawJson: string) => void;
   onSignInGoogle: () => void;
   onSignOut: () => void;
   onSelectPiano: (piano: Piano) => void;
@@ -36,12 +39,15 @@ export function PassportView({
   playedOnly,
   onTogglePlayedOnly,
   onOpenBooklet,
+  onExportBackup,
+  onImportBackup,
   onSignInGoogle,
   onSignOut,
   onSelectPiano,
   onDeleteCheckin,
   onBack,
 }: PassportViewProps) {
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const stats = useMemo(() => {
     const pianoIds = new Set<string>();
     const cities = new Set<string>();
@@ -285,8 +291,43 @@ export function PassportView({
               </li>
             );
           })}
-        </ul>
-      )}
+          </ul>
+        )}
+
+      {/* Portable JSON Backup / Restore Strip (Zero-Login Data Ownership) */}
+      <div className="mt-auto border-t border-[var(--border-hairline)] px-4 py-3">
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            const text = await file.text();
+            onImportBackup(text);
+          }}
+          className="hidden"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={checkins.length === 0}
+            onClick={onExportBackup}
+            className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[11.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-45"
+          >
+            <DownloadIcon size={12.5} />
+            <span>{t.backupExportBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[11.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          >
+            <span>{t.backupImportBtn}</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

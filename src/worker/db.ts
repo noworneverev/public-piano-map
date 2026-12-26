@@ -279,6 +279,22 @@ let initializedIsolate = false;
 export async function ensureInitialized(db: D1Database): Promise<void> {
   if (initializedIsolate) return;
 
+  // Fast-path: in production where D1 migrations 0001–0003 are already applied,
+  // avoid running a 15-statement DDL batch on every Worker isolate cold start!
+  try {
+    const check = await db
+      .prepare(
+        "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name IN ('pianos', 'piano_revisions', 'rate_limits', 'meta_state', 'piano_photos', 'users', 'piano_checkins')"
+      )
+      .first<{ cnt: number }>();
+    if ((check?.cnt ?? 0) >= 7) {
+      initializedIsolate = true;
+      return;
+    }
+  } catch {
+    // Fall through to full schema creation
+  }
+
   await db.batch([
     db.prepare(`
       CREATE TABLE IF NOT EXISTS pianos (
@@ -484,15 +500,19 @@ export async function getDatasetVersion(db: D1Database): Promise<string> {
 }
 
 export async function bumpDatasetVersion(db: D1Database): Promise<string> {
-  const current = Number(await getDatasetVersion(db)) || 1;
-  const next = String(current + 1);
-  await db
+  const now = new Date().toISOString();
+  const row = await db
     .prepare(
-      "INSERT INTO meta_state (key, value, updated_at) VALUES ('dataset_version', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+      `INSERT INTO meta_state (key, value, updated_at)
+       VALUES ('dataset_version', '2', ?)
+       ON CONFLICT(key) DO UPDATE SET
+         value = CAST(COALESCE(CAST(meta_state.value AS INTEGER), 1) + 1 AS TEXT),
+         updated_at = excluded.updated_at
+       RETURNING value`
     )
-    .bind(next, new Date().toISOString())
-    .run();
-  return next;
+    .bind(now)
+    .first<{ value: string }>();
+  return row?.value ?? '2';
 }
 
 export async function checkRateLimit(
@@ -502,31 +522,34 @@ export async function checkRateLimit(
   windowSeconds: number
 ): Promise<{ allowed: boolean; remaining: number }> {
   const nowSec = Math.floor(Date.now() / 1000);
-  const existing = await db
-    .prepare('SELECT window_start, request_count FROM rate_limits WHERE actor_key = ?')
-    .bind(actorKey)
-    .first<{ window_start: number; request_count: number }>();
+  const cutoff = nowSec - windowSeconds;
 
-  if (!existing || nowSec - existing.window_start >= windowSeconds) {
-    await db
-      .prepare(
-        'INSERT INTO rate_limits (actor_key, window_start, request_count) VALUES (?, ?, 1) ON CONFLICT(actor_key) DO UPDATE SET window_start = excluded.window_start, request_count = 1'
-      )
-      .bind(actorKey, nowSec)
-      .run();
-    return { allowed: true, remaining: maxRequests - 1 };
+  // Atomic single-query rate limit counter (prevents TOCTOU race condition under concurrent bursts)
+  const row = await db
+    .prepare(
+      `INSERT INTO rate_limits (actor_key, window_start, request_count)
+       VALUES (?, ?, 1)
+       ON CONFLICT(actor_key) DO UPDATE SET
+         window_start = CASE WHEN rate_limits.window_start <= ? THEN excluded.window_start ELSE rate_limits.window_start END,
+         request_count = CASE WHEN rate_limits.window_start <= ? THEN 1 ELSE rate_limits.request_count + 1 END
+       RETURNING request_count`
+    )
+    .bind(actorKey, nowSec, cutoff, cutoff)
+    .first<{ request_count: number }>();
+
+  // Opportunistic expired-row cleanup (~2% of calls) so rate_limits table stays compact forever
+  if (Math.random() < 0.02) {
+    db.prepare('DELETE FROM rate_limits WHERE window_start < ?')
+      .bind(nowSec - 86400)
+      .run()
+      .catch(() => undefined);
   }
 
-  if (existing.request_count >= maxRequests) {
+  const count = Number(row?.request_count ?? 1);
+  if (count > maxRequests) {
     return { allowed: false, remaining: 0 };
   }
-
-  await db
-    .prepare('UPDATE rate_limits SET request_count = request_count + 1 WHERE actor_key = ?')
-    .bind(actorKey)
-    .run();
-
-  return { allowed: true, remaining: maxRequests - existing.request_count - 1 };
+  return { allowed: true, remaining: Math.max(0, maxRequests - count) };
 }
 
 export function detectVandalismAttempt(

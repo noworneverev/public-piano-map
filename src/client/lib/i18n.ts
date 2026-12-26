@@ -58,10 +58,28 @@ export interface Translations {
   bookletLatestPlay: string;
   bookletVisitedRegions: string;
   bookletVisasHeader: string;
-  bookletEmptySlot: string;
   bookletStampTapHint: string;
   bookletExportPng: string;
   bookletExported: string;
+  exportFailed: string;
+  signInFailed: string;
+  checkinDeletedToast: string;
+  undoAction: string;
+  backupExportBtn: string;
+  backupImportBtn: string;
+  backupExportedToast: string;
+  backupImportedToast: (n: number) => string;
+  backupImportError: string;
+  nearbyOpenNow: string;
+  offlineDeltaNotice: string;
+  shareCardBtn: string;
+  shareCardDownloaded: string;
+  nearbyDuplicateWarning: (dist: string, name: string) => string;
+  openExistingPiano: string;
+  discardChangesConfirm: string;
+  photoUploadRetryHint: string;
+  fieldRulesNotes: string;
+  fieldRulesNotesPlaceholder: string;
 
   // Filters
   filterOpenNow: string;
@@ -103,7 +121,6 @@ export interface Translations {
   // Detail Dossier
   backToList: string;
   exactSpot: string;
-  verifyPlayable: string;
   verifiedThanks: string;
   reportStatus: string;
   editLabel: string;
@@ -140,8 +157,6 @@ export interface Translations {
   notAllowed: string;
   unknown: string;
   weatherSensitive: string;
-  allWeather: string;
-  etiquetteNotes: string;
   sparseDetailsPrompt: string;
 
   // Quick Status Report
@@ -162,7 +177,6 @@ export interface Translations {
   errorGeoUnsupported: string;
   errorGeoDenied: string;
   editModeTitle: string;
-  fieldPhoto: string;
   fieldPhotoHint: string;
   fieldName: string;
   fieldNamePlaceholder: string;
@@ -265,10 +279,28 @@ const zhTW: Translations = {
   bookletLatestPlay: '最近打卡',
   bookletVisitedRegions: '造訪地區',
   bookletVisasHeader: '紀念印章 · PIANO STAMPS',
-  bookletEmptySlot: '待蓋印記',
   bookletStampTapHint: '點擊印章前往該琴',
   bookletExportPng: '下載紀念圖',
   bookletExported: '已下載護照紀念圖 (PNG)',
+  exportFailed: '圖片匯出失敗，請重試',
+  signInFailed: 'Google 登入失敗，請稍後再試',
+  checkinDeletedToast: '已移除這筆打卡紀錄',
+  undoAction: '復原',
+  backupExportBtn: '匯出備份',
+  backupImportBtn: '匯入備份',
+  backupExportedToast: '已下載護照 JSON 備份檔',
+  backupImportedToast: (n) => (n > 0 ? `已匯入 ${n} 筆打卡紀錄` : '備份檔案中的紀錄皆已存在'),
+  backupImportError: '無法讀取備份檔，請確認為有效的 JSON',
+  nearbyOpenNow: '附近可彈',
+  offlineDeltaNotice: '目前為離線快取資料，連線後自動同步最新社群更新',
+  shareCardBtn: '資訊圖卡',
+  shareCardDownloaded: '已下載鋼琴資訊圖卡 (PNG)',
+  nearbyDuplicateWarning: (dist, name) => `距離 ${dist} 已有「${name}」，避免重複建立`,
+  openExistingPiano: '直接查看或編輯這座琴',
+  discardChangesConfirm: '尚有未儲存的修改，確定要放棄嗎？',
+  photoUploadRetryHint: '鋼琴資料已儲存，但照片上傳失敗，稍後可在詳情頁補傳。',
+  fieldRulesNotes: '使用規定補充',
+  fieldRulesNotesPlaceholder: '例：需向櫃台登記、禁止伴奏、週二公休…',
 
   filterOpenNow: '開放中',
   filterGrand: '平台琴',
@@ -331,7 +363,6 @@ const zhTW: Translations = {
 
   backToList: '返回',
   exactSpot: '精確位置',
-  verifyPlayable: '確認可彈',
   verifiedThanks: '已更新確認',
   reportStatus: '回報琴況',
   editLabel: '編輯',
@@ -374,8 +405,6 @@ const zhTW: Translations = {
   notAllowed: '不可',
   unknown: '未明',
   weatherSensitive: '雨天可能關閉',
-  allWeather: '不受天候影響',
-  etiquetteNotes: '備註',
   sparseDetailsPrompt: '知道這台琴的樓層位置、品牌或開放時間嗎？',
 
   reportDialogTitle: '更新現場琴況',
@@ -394,7 +423,6 @@ const zhTW: Translations = {
   errorGeoUnsupported: '此瀏覽器不支援定位功能',
   errorGeoDenied: '無法取得定位權限',
   editModeTitle: '編輯資訊',
-  fieldPhoto: '現場照片',
   fieldPhotoHint: '點選或拍照上傳，自動壓縮最佳化',
   fieldName: '地點名稱 *',
   fieldNamePlaceholder: '例：台北車站 1F 大廳',
@@ -502,10 +530,28 @@ const en: Translations = {
   bookletLatestPlay: 'LATEST PLAY',
   bookletVisitedRegions: 'VISITED REGIONS',
   bookletVisasHeader: 'VISAS · PIANO STAMPS',
-  bookletEmptySlot: 'NEXT PIANO',
   bookletStampTapHint: 'Tap stamp to locate',
   bookletExportPng: 'Save PNG',
   bookletExported: 'Passport PNG saved',
+  exportFailed: 'Could not export image. Please try again.',
+  signInFailed: 'Google sign-in failed. Please try again.',
+  checkinDeletedToast: 'Check-in removed',
+  undoAction: 'Undo',
+  backupExportBtn: 'Export JSON',
+  backupImportBtn: 'Import JSON',
+  backupExportedToast: 'Passport backup saved (JSON)',
+  backupImportedToast: (n) => (n > 0 ? `Imported ${n} check-ins` : 'All records in backup already exist'),
+  backupImportError: 'Invalid backup file. Please choose a Passport JSON file.',
+  nearbyOpenNow: 'Near & open',
+  offlineDeltaNotice: 'Showing cached global dataset — live updates will sync when online',
+  shareCardBtn: 'Info card',
+  shareCardDownloaded: 'Piano info card saved (PNG)',
+  nearbyDuplicateWarning: (dist, name) => `"${name}" is already ${dist} away — avoid duplicates`,
+  openExistingPiano: 'View or edit existing piano',
+  discardChangesConfirm: 'Discard unsaved changes?',
+  photoUploadRetryHint: 'Piano saved, but photo upload failed. You can add the photo from the detail page.',
+  fieldRulesNotes: 'Additional venue rules',
+  fieldRulesNotesPlaceholder: 'e.g., Sign in at reception, closed Tuesdays…',
 
   filterOpenNow: 'Open now',
   filterGrand: 'Grand',
@@ -568,7 +614,6 @@ const en: Translations = {
 
   backToList: 'Back',
   exactSpot: 'Exact spot',
-  verifyPlayable: 'Still playable',
   verifiedThanks: 'Confirmed',
   reportStatus: 'Report',
   editLabel: 'Edit',
@@ -611,8 +656,6 @@ const en: Translations = {
   notAllowed: 'No',
   unknown: 'Unknown',
   weatherSensitive: 'Weather-dependent',
-  allWeather: 'All-weather',
-  etiquetteNotes: 'Notes',
   sparseDetailsPrompt: 'Know the exact floor, piano make, or hours?',
 
   reportDialogTitle: 'Update condition',
@@ -631,7 +674,6 @@ const en: Translations = {
   errorGeoUnsupported: 'Geolocation is not supported in this browser.',
   errorGeoDenied: 'Could not access location permission.',
   editModeTitle: 'Edit piano',
-  fieldPhoto: 'Photo',
   fieldPhotoHint: 'Upload or snap a photo (auto-compressed)',
   fieldName: 'Location name *',
   fieldNamePlaceholder: 'e.g., St. Pancras Main Arcade',
@@ -739,10 +781,28 @@ const ja: Translations = {
   bookletLatestPlay: '最終記録',
   bookletVisitedRegions: '訪問地域',
   bookletVisasHeader: '記念スタンプ · PIANO STAMPS',
-  bookletEmptySlot: '次のピアノ',
   bookletStampTapHint: 'スタンプを押して地図へ',
   bookletExportPng: '画像で保存',
   bookletExported: 'パスポート画像を保存しました',
+  exportFailed: '画像の保存に失敗しました',
+  signInFailed: 'Google ログインに失敗しました',
+  checkinDeletedToast: '演奏記録を削除しました',
+  undoAction: '元に戻す',
+  backupExportBtn: 'JSON出力',
+  backupImportBtn: 'JSON読込',
+  backupExportedToast: 'パスポートのバックアップを保存しました',
+  backupImportedToast: (n) => (n > 0 ? `${n} 件の記録を読み込みました` : '新しい記録はありませんでした'),
+  backupImportError: '有効なバックアップ JSON を選択してください',
+  nearbyOpenNow: '近くで今弾ける',
+  offlineDeltaNotice: 'オフラインデータを表示中（再接続時に最新情報を取得）',
+  shareCardBtn: '情報カード',
+  shareCardDownloaded: 'ピアノ情報カード (PNG) を保存しました',
+  nearbyDuplicateWarning: (dist, name) => `${dist} 先に「${name}」が登録済みです`,
+  openExistingPiano: '登録済みのピアノを開く',
+  discardChangesConfirm: '保存されていない変更を破棄しますか？',
+  photoUploadRetryHint: 'ピアノ情報は保存されましたが写真送信に失敗しました。詳細画面から追加できます。',
+  fieldRulesNotes: 'ルール補足',
+  fieldRulesNotesPlaceholder: '例：受付で記帳が必要、火曜定休…',
 
   filterOpenNow: '開放中',
   filterGrand: 'グランド',
@@ -805,7 +865,6 @@ const ja: Translations = {
 
   backToList: '戻る',
   exactSpot: '設置場所',
-  verifyPlayable: '弾けた',
   verifiedThanks: '確認を記録しました',
   reportStatus: '状態報告',
   editLabel: '編集',
@@ -848,8 +907,6 @@ const ja: Translations = {
   notAllowed: '不可',
   unknown: '不明',
   weatherSensitive: '雨天休止あり',
-  allWeather: '全天候',
-  etiquetteNotes: 'メモ',
   sparseDetailsPrompt: '階数・改札内外・機種や時間をご存じですか？',
 
   reportDialogTitle: '状態を更新',
@@ -868,7 +925,6 @@ const ja: Translations = {
   errorGeoUnsupported: 'このブラウザは位置情報に対応していません',
   errorGeoDenied: '位置情報の権限を取得できませんでした',
   editModeTitle: '情報を編集',
-  fieldPhoto: '写真',
   fieldPhotoHint: 'タップして写真を選択（自動圧縮）',
   fieldName: '設置場所の名称 *',
   fieldNamePlaceholder: '例：東京都庁 南展望室',

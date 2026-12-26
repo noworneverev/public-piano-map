@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Locale, Piano, SearchFilters, ThemeMode } from '../shared/types';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import type { Locale, Piano, PianoType, SearchFilters, ThemeMode } from '../shared/types';
 import {
   ChevronIcon,
   DownloadIcon,
@@ -9,10 +9,8 @@ import {
   PlusIcon,
   SunIcon,
 } from './components/Icons';
-import { PassportBookletModal } from './components/PassportBookletModal';
 import { PassportView } from './components/PassportView';
 import { PianoDetail } from './components/PianoDetail';
-import { PianoEditor } from './components/PianoEditor';
 import { PianoList } from './components/PianoList';
 import { PianoMap, type MapCameraCommand } from './components/PianoMap';
 import { SearchBar } from './components/SearchBar';
@@ -22,9 +20,23 @@ import { DICTIONARIES, detectInitialLocale } from './lib/i18n';
 import { usePwaStatus } from './lib/pwa';
 import {
   filterAndRankPianos,
+  filterScoredByBounds,
   type MapBoundsBox,
   type PlaceSuggestion,
 } from './lib/search';
+
+const PianoEditor = lazy(() =>
+  import('./components/PianoEditor').then((m) => ({ default: m.PianoEditor }))
+);
+const PassportBookletModal = lazy(() =>
+  import('./components/PassportBookletModal').then((m) => ({ default: m.PassportBookletModal }))
+);
+
+interface ToastState {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
 
 const DEFAULT_FILTERS: SearchFilters = {
   query: '',
@@ -93,10 +105,26 @@ export function App() {
   const [filters, setFilters] = useState<SearchFilters>(() => {
     if (typeof window === 'undefined') return DEFAULT_FILTERS;
     const params = new URLSearchParams(window.location.search);
+    const validTypes: PianoType[] = ['grand', 'upright', 'digital', 'other'];
+    const rawTypes = (params.get('types') ?? '')
+      .split(',')
+      .filter((x): x is PianoType => validTypes.includes(x as PianoType));
+    const rawSort = params.get('sort') as SearchFilters['sortBy'] | null;
+    const validSorts: SearchFilters['sortBy'][] = [
+      'relevance',
+      'distance',
+      'freshness',
+      'condition',
+      'verified',
+    ];
     return {
       ...DEFAULT_FILTERS,
       query: params.get('q') ?? '',
       openNow: params.get('open') === '1',
+      pianoTypes: rawTypes,
+      freeAccessOnly: params.get('free') === '1',
+      indoorOnly: params.get('indoor') === '1',
+      sortBy: rawSort && validSorts.includes(rawSort) ? rawSort : 'relevance',
     };
   });
 
@@ -129,14 +157,24 @@ export function App() {
   });
   const [editCoords, setEditCoords] = useState<{ lat: number; lng: number } | null>(null);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, action?: { label: string; onClick: () => void; durationMs?: number }) => {
+      setToast({
+        message: msg,
+        actionLabel: action?.label,
+        onAction: action?.onClick,
+      });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(
+        () => setToast(null),
+        action?.durationMs ?? 2800
+      );
+    },
+    []
+  );
 
   const handlePianoUpdated = useCallback((updated: Piano) => {
     setPianos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -150,9 +188,9 @@ export function App() {
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      showToast((err as Error)?.message || 'Sign-in failed');
+      showToast((err as Error)?.message || t.signInFailed);
     }
-  }, [passport.signInWithGoogle, showToast]);
+  }, [passport.signInWithGoogle, showToast, t.signInFailed]);
 
   // Track viewport width for exact map crosshair / drawer alignment
   useEffect(() => {
@@ -175,6 +213,15 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     window.localStorage.setItem('ppm_theme', theme);
+    // Sync browser & PWA status-bar theme-color immediately with in-app Dark/Light mode
+    const color = theme === 'dark' ? '#17181A' : '#FCFBFA';
+    let dynamicMeta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!dynamicMeta) {
+      dynamicMeta = document.createElement('meta');
+      dynamicMeta.setAttribute('name', 'theme-color');
+      document.head.appendChild(dynamicMeta);
+    }
+    dynamicMeta.setAttribute('content', color);
   }, [theme]);
 
   // Persist locale
@@ -183,7 +230,7 @@ export function App() {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  // Load dataset on mount + honor deep-link /p/:slug
+  // Load dataset on mount + honor deep-link /p/:slug (bulletproof against offline delta failure!)
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -191,6 +238,9 @@ export function App() {
       .then((data) => {
         if (!active) return;
         setPianos(data.pianos);
+        if (data.deltaOffline && !navigator.onLine) {
+          showToast(t.offlineDeltaNotice);
+        }
         const deepSlug = readInitialSlug();
         if (deepSlug) {
           const found = data.pianos.find((p) => p.slug === deepSlug || p.id === deepSlug);
@@ -211,6 +261,7 @@ export function App() {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pianoById = useMemo(() => {
@@ -224,28 +275,30 @@ export function App() {
     [pianoById, selectedId]
   );
 
-  // Quick matches ignoring map bounds (for dropdown search anywhere in the world)
+  // Defer keystroke ranking slightly for silky 60fps typing across 9,377 pianos
+  const deferredQuery = useDeferredValue(filters.query);
+  const deferredFilters = useMemo(
+    () => (deferredQuery === filters.query ? filters : { ...filters, query: deferredQuery }),
+    [filters, deferredQuery]
+  );
+
+  // Single-pass global ranking (then sliced by bounds in O(n) — 2× faster than double-ranking!)
   const globalMatches = useMemo(
     () =>
       filterAndRankPianos(
         pianos,
-        { ...filters, withinBounds: false },
+        { ...deferredFilters, withinBounds: false },
         { userLocation, mapCenter, playedIds: passport.playedPianoIds }
       ),
-    [pianos, filters, userLocation, mapCenter, passport.playedPianoIds]
+    [pianos, deferredFilters, userLocation, mapCenter, passport.playedPianoIds]
   );
 
-  // Displayed list & map filtered set
-  const filteredResults = useMemo(
-    () =>
-      filterAndRankPianos(pianos, filters, {
-        bounds,
-        userLocation,
-        mapCenter,
-        playedIds: passport.playedPianoIds,
-      }),
-    [pianos, filters, bounds, userLocation, mapCenter, passport.playedPianoIds]
-  );
+  const filteredResults = useMemo(() => {
+    const hasQuery = deferredFilters.query.trim().length > 0;
+    const applyBounds =
+      deferredFilters.withinBounds && !hasQuery && !deferredFilters.playedOnly && Boolean(bounds);
+    return applyBounds ? filterScoredByBounds(globalMatches, bounds) : globalMatches;
+  }, [globalMatches, bounds, deferredFilters.withinBounds, deferredFilters.query, deferredFilters.playedOnly]);
 
   // Map pins always reflect attribute/query filters (not clipped to previous bounds when panning)
   const mapPianos = useMemo(
@@ -253,39 +306,95 @@ export function App() {
     [globalMatches]
   );
 
-  const syncUrl = useCallback((piano: Piano | null) => {
-    if (typeof window === 'undefined') return;
-    const base = import.meta.env.BASE_URL || '/';
-    if (base !== '/') {
-      const next = piano ? `${base}?p=${encodeURIComponent(piano.slug)}` : base;
-      window.history.replaceState(null, '', next);
-      return;
-    }
-    if (piano) {
-      window.history.replaceState(null, '', `/p/${piano.slug}`);
-    } else if (window.location.pathname.startsWith('/p/')) {
-      window.history.replaceState(null, '', '/');
-    }
+  const buildShareableUrl = useCallback(
+    (piano: Piano | null, activeFilters: SearchFilters) => {
+      const base = import.meta.env.BASE_URL || '/';
+      const params = new URLSearchParams();
+      if (piano && base !== '/') params.set('p', piano.slug);
+      if (activeFilters.query.trim()) params.set('q', activeFilters.query.trim());
+      if (activeFilters.openNow) params.set('open', '1');
+      if (activeFilters.pianoTypes.length > 0) params.set('types', activeFilters.pianoTypes.join(','));
+      if (activeFilters.freeAccessOnly) params.set('free', '1');
+      if (activeFilters.indoorOnly) params.set('indoor', '1');
+      if (activeFilters.sortBy !== 'relevance') params.set('sort', activeFilters.sortBy);
+
+      const qs = params.toString();
+      if (base !== '/') {
+        return qs ? `${base}?${qs}` : base;
+      }
+      const pathname = piano ? `/p/${encodeURIComponent(piano.slug)}` : '/';
+      return qs ? `${pathname}?${qs}` : pathname;
+    },
+    []
+  );
+
+  const syncUrl = useCallback(
+    (piano: Piano | null, mode: 'replace' | 'push' = 'replace', stateObj?: Record<string, unknown>) => {
+      if (typeof window === 'undefined') return;
+      const next = buildShareableUrl(piano, filters);
+      if (mode === 'push') {
+        window.history.pushState(stateObj ?? { view: piano ? 'detail' : 'browse' }, '', next);
+      } else {
+        window.history.replaceState(window.history.state, '', next);
+      }
+    },
+    [buildShareableUrl, filters]
+  );
+
+  // Sync active filter query params into URL cleanly (debounced) so filtered views are directly shareable!
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (drawerMode === 'browse') {
+        syncUrl(selectedPiano, 'replace');
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [filters, drawerMode, selectedPiano, syncUrl]);
+
+  // Mobile & Desktop Browser Back Gesture Support (closes Booklet -> Editor -> Passport -> Detail before exiting app!)
+  const uiStateRef = useRef({ bookletOpen, drawerMode, selectedId });
+  uiStateRef.current = { bookletOpen, drawerMode, selectedId };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const cur = uiStateRef.current;
+      if (cur.bookletOpen) {
+        setBookletOpen(false);
+        return;
+      }
+      if (cur.drawerMode === 'edit' || cur.drawerMode === 'create' || cur.drawerMode === 'passport') {
+        setDrawerMode('browse');
+        setEditCoords(null);
+        return;
+      }
+      if (cur.selectedId) {
+        setSelectedId(null);
+        setMobileDetent('peek');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const handleSelectPiano = useCallback(
     (piano: Piano) => {
+      const shouldPush = selectedId !== piano.id;
       setSelectedId(piano.id);
       setDrawerMode('browse');
       setEditCoords(null);
       setDesktopOpen(true);
       setMobileDetent('half');
       setCameraCommand({ id: Date.now(), lat: piano.lat, lng: piano.lng, zoom: Math.max(mapZoom, 14.5) });
-      syncUrl(piano);
+      syncUrl(piano, shouldPush ? 'push' : 'replace', { view: 'detail', id: piano.id });
     },
-    [mapZoom, syncUrl]
+    [mapZoom, selectedId, syncUrl]
   );
 
   const handleBackToList = useCallback(() => {
     setSelectedId(null);
     setDrawerMode('browse');
     setEditCoords(null);
-    syncUrl(null);
+    syncUrl(null, 'replace');
   }, [syncUrl]);
 
   const handleSelectPlace = useCallback((place: PlaceSuggestion) => {
@@ -334,15 +443,27 @@ export function App() {
     );
   }, [showToast, t.errorGeoUnsupported, t.errorGeoDenied]);
 
+  const handleNearbyOpenNow = useCallback(() => {
+    setFilters((f) => ({ ...f, openNow: true, sortBy: 'distance', withinBounds: true }));
+    setSelectedId(null);
+    setDrawerMode('browse');
+    setDesktopOpen(true);
+    setMobileDetent('half');
+    if (userLocation) {
+      setCameraCommand({ id: Date.now(), lat: userLocation.lat, lng: userLocation.lng, zoom: 13 });
+    } else {
+      handleLocateMe();
+    }
+  }, [userLocation, handleLocateMe]);
+
   const handleStartCreate = () => {
     setSelectedId(null);
     setEditCoords(null);
     setAddCoords(mapCenter);
     setDrawerMode('create');
     setDesktopOpen(true);
-    // On mobile, start in 'peek' so the user gets an unobstructed full-screen map to aim the crosshair!
     setMobileDetent('peek');
-    syncUrl(null);
+    syncUrl(null, 'push', { view: 'create' });
   };
 
   const handleStartEdit = () => {
@@ -351,6 +472,7 @@ export function App() {
     setDrawerMode('edit');
     setDesktopOpen(true);
     setMobileDetent('full');
+    syncUrl(selectedPiano, 'push', { view: 'edit', id: selectedPiano.id });
   };
 
   const handlePianoSaved = (saved: Piano) => {
@@ -362,7 +484,7 @@ export function App() {
     setDrawerMode('browse');
     setEditCoords(null);
     setCameraCommand({ id: Date.now(), lat: saved.lat, lng: saved.lng, zoom: 15 });
-    syncUrl(saved);
+    syncUrl(saved, 'replace');
     showToast(drawerMode === 'create' ? saved.name : t.saveChanges);
   };
 
@@ -372,8 +494,47 @@ export function App() {
     setDrawerMode('passport');
     setDesktopOpen(true);
     setMobileDetent('half');
-    syncUrl(null);
+    syncUrl(null, 'push', { view: 'passport' });
   }, [syncUrl]);
+
+  const handleOpenBooklet = useCallback(() => {
+    setBookletOpen(true);
+    window.history.pushState({ view: 'booklet' }, '', window.location.href);
+  }, []);
+
+  const handleDeleteCheckinWithUndo = useCallback(
+    (checkinId: string) => {
+      const undo = passport.deleteCheckin(checkinId);
+      if (undo) {
+        showToast(t.checkinDeletedToast, {
+          label: t.undoAction,
+          onClick: () => {
+            undo();
+            setToast(null);
+          },
+          durationMs: 5000,
+        });
+      }
+    },
+    [passport.deleteCheckin, showToast, t.checkinDeletedToast, t.undoAction]
+  );
+
+  const handleExportBackup = useCallback(() => {
+    passport.exportBackupJson();
+    showToast(t.backupExportedToast);
+  }, [passport.exportBackupJson, showToast, t.backupExportedToast]);
+
+  const handleImportBackup = useCallback(
+    async (rawJson: string) => {
+      try {
+        const added = await passport.importBackupJson(rawJson);
+        showToast(t.backupImportedToast(added));
+      } catch {
+        showToast(t.backupImportError);
+      }
+    },
+    [passport.importBackupJson, showToast, t.backupImportedToast, t.backupImportError]
+  );
 
   const handleResetToWorld = () => {
     setSelectedId(null);
@@ -388,30 +549,52 @@ export function App() {
   const renderPanelContent = () => {
     if (drawerMode === 'create') {
       return (
-        <PianoEditor
-          t={t}
-          mode="create"
-          coords={addCoords}
-          onCancel={() => setDrawerMode('browse')}
-          onSaved={handlePianoSaved}
-        />
+        <Suspense
+          fallback={
+            <div className="space-y-3 p-4">
+              <div className="h-10 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
+              <div className="h-32 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
+            </div>
+          }
+        >
+          <PianoEditor
+            t={t}
+            mode="create"
+            coords={addCoords}
+            existingPianos={pianos}
+            onSelectExisting={handleSelectPiano}
+            onCancel={() => setDrawerMode('browse')}
+            onSaved={handlePianoSaved}
+            onToast={showToast}
+          />
+        </Suspense>
       );
     }
 
     if (drawerMode === 'edit' && selectedPiano) {
       return (
-        <PianoEditor
-          t={t}
-          mode="edit"
-          initialPiano={selectedPiano}
-          coords={editCoords ?? { lat: selectedPiano.lat, lng: selectedPiano.lng }}
-          onCancel={() => {
-            setDrawerMode('browse');
-            setEditCoords(null);
-          }}
-          onSaved={handlePianoSaved}
-          onAdjustPinOnMap={() => setMobileDetent('peek')}
-        />
+        <Suspense
+          fallback={
+            <div className="space-y-3 p-4">
+              <div className="h-10 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
+              <div className="h-32 animate-pulse rounded-md bg-[var(--bg-subtle)]" />
+            </div>
+          }
+        >
+          <PianoEditor
+            t={t}
+            mode="edit"
+            initialPiano={selectedPiano}
+            coords={editCoords ?? { lat: selectedPiano.lat, lng: selectedPiano.lng }}
+            onCancel={() => {
+              setDrawerMode('browse');
+              setEditCoords(null);
+            }}
+            onSaved={handlePianoSaved}
+            onAdjustPinOnMap={() => setMobileDetent('peek')}
+            onToast={showToast}
+          />
+        </Suspense>
       );
     }
 
@@ -431,11 +614,13 @@ export function App() {
               withinBounds: !f.playedOnly ? false : f.withinBounds,
             }))
           }
-          onOpenBooklet={() => setBookletOpen(true)}
+          onOpenBooklet={handleOpenBooklet}
+          onExportBackup={handleExportBackup}
+          onImportBackup={handleImportBackup}
           onSignInGoogle={handleGoogleSignIn}
           onSignOut={passport.signOut}
           onSelectPiano={handleSelectPiano}
-          onDeleteCheckin={passport.deleteCheckin}
+          onDeleteCheckin={handleDeleteCheckinWithUndo}
           onBack={() => setDrawerMode('browse')}
         />
       );
@@ -448,6 +633,7 @@ export function App() {
       return (
         <PianoDetail
           t={t}
+          locale={locale}
           piano={selectedPiano}
           user={passport.user}
           myCheckinCount={myCheckinCount}
@@ -620,6 +806,7 @@ export function App() {
           onSearchFocus={() => {
             if (mobileDetent === 'full') setMobileDetent('peek');
           }}
+          onNearbyOpenNow={handleNearbyOpenNow}
         />
 
         {/* Desktop / Tablet Top-Right Minimal Instrument Controls */}
@@ -954,27 +1141,40 @@ export function App() {
         )}
       </section>
 
-      {/* TACTILE PIANO PASSPORT BOOKLET MODAL */}
-      <PassportBookletModal
-        open={bookletOpen}
-        t={t}
-        locale={locale}
-        user={passport.user}
-        checkins={passport.checkins}
-        pianoById={pianoById}
-        onClose={() => setBookletOpen(false)}
-        onSelectPiano={handleSelectPiano}
-        onSignInGoogle={handleGoogleSignIn}
-        onToast={showToast}
-      />
+      {/* TACTILE PIANO PASSPORT BOOKLET MODAL (Lazy-loaded on first open!) */}
+      {bookletOpen && (
+        <Suspense fallback={null}>
+          <PassportBookletModal
+            open={bookletOpen}
+            t={t}
+            locale={locale}
+            user={passport.user}
+            checkins={passport.checkins}
+            pianoById={pianoById}
+            onClose={() => setBookletOpen(false)}
+            onSelectPiano={handleSelectPiano}
+            onSignInGoogle={handleGoogleSignIn}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
 
-      {/* EPHEMERAL TOAST */}
+      {/* EPHEMERAL ACTIONABLE TOAST (Supports Undo!) */}
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[var(--ink-primary)] px-4 py-2 text-[12.5px] font-medium text-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:bottom-6"
+          className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[var(--ink-primary)] px-4 py-2 text-[12.5px] font-medium text-[var(--bg-surface)] shadow-[var(--shadow-panel)] md:bottom-6"
         >
-          {toast}
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button
+              type="button"
+              onClick={toast.onAction}
+              className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[11.5px] font-semibold text-white transition hover:bg-[var(--accent-hover)]"
+            >
+              {toast.actionLabel}
+            </button>
+          )}
         </div>
       )}
     </div>

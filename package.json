@@ -10,11 +10,11 @@
     "build:ghpages": "npm run typecheck && vite build --config vite.ghpages.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json",
+    "test:unit": "tsx --test tests/core.test.ts",
+    "test:dataset": "tsx scripts/verify-dataset.ts",
+    "test": "npm run test:unit && npm run test:dataset",
     "db:migrate:local": "wrangler d1 migrations apply public-piano-map-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply public-piano-map-db --remote",
-    "db:seed:local": "wrangler d1 execute public-piano-map-db --local --file=./migrations/seed.sql",
-    "db:seed:remote": "wrangler d1 execute public-piano-map-db --remote --file=./migrations/seed.sql",
-    "db:reset:local": "npm run db:migrate:local && npm run db:seed:local",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

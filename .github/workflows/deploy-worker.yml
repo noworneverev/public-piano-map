@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run unit tests & dataset validation
+        run: npm test
+
       - name: Typecheck & build Worker + static assets
         run: npm run build
 

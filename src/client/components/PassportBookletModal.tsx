@@ -104,6 +104,54 @@ function VisaPageWatermark({ pageNum }: { pageNum: string }) {
   );
 }
 
+/** Minimalist engraved world footprint map inside Bio Page 01 plotting real played piano coordinates */
+function WorldFootprintMap({ points }: { points: Array<{ id: string; lat: number; lng: number }> }) {
+  return (
+    <svg
+      viewBox="0 0 360 148"
+      fill="none"
+      aria-hidden="true"
+      className="mt-1.5 h-[74px] w-full rounded-xs border border-[#6E624E]/15 bg-[#EFE9DA]/60"
+    >
+      {/* Subtle cartographic latitude/longitude graticule */}
+      <line x1="0" y1="80" x2="360" y2="80" stroke="#6E624E" strokeWidth="0.4" strokeDasharray="2 3" opacity="0.3" />
+      <line x1="180" y1="0" x2="180" y2="148" stroke="#6E624E" strokeWidth="0.4" strokeDasharray="2 3" opacity="0.22" />
+
+      {/* Restrained stylized continent silhouettes (equirectangular x=lng+180, y=80-lat*0.82) */}
+      <g fill="#6E624E" opacity="0.16">
+        {/* North America */}
+        <path d="M18 28 L55 18 L112 22 L126 42 L110 56 L98 66 L82 68 L74 76 L62 62 L44 50 L28 42 Z" />
+        {/* South America */}
+        <path d="M100 78 L124 84 L144 98 L136 122 L120 142 L112 138 L108 112 L98 92 Z" />
+        {/* Europe */}
+        <path d="M168 38 L178 24 L208 20 L224 30 L218 45 L196 48 L174 47 Z" />
+        {/* Africa */}
+        <path d="M166 54 L196 52 L222 66 L228 84 L214 114 L198 122 L188 106 L180 86 L164 72 Z" />
+        {/* Asia */}
+        <path d="M218 22 L286 18 L342 26 L332 48 L314 58 L296 72 L274 76 L254 68 L234 62 L218 48 Z" />
+        {/* Japan / Taiwan archipelagos */}
+        <circle cx="318" cy="50" r="2.2" />
+        <circle cx="301" cy="60" r="1.4" />
+        {/* Oceania / Australia */}
+        <path d="M294 96 L326 94 L334 112 L318 120 L294 114 Z" />
+        <circle cx="348" cy="118" r="2" />
+      </g>
+
+      {/* Played piano pinpoint dots */}
+      {points.map((pt) => {
+        const x = Math.max(4, Math.min(356, pt.lng + 180));
+        const y = Math.max(6, Math.min(142, 80 - pt.lat * 0.82));
+        return (
+          <g key={pt.id}>
+            <circle cx={x} cy={y} r="4.5" fill="#B63B25" opacity="0.22" />
+            <circle cx={x} cy={y} r="2.1" fill="#B63B25" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 /** Minimalist international passport emblem line-mark (classic travel document iconography) */
 function PassportChipMark() {
   return (
@@ -146,14 +194,17 @@ export function PassportBookletModal({
 
   const stamps = useMemo(() => buildPassportStamps(checkins, pianoById), [checkins, pianoById]);
 
-  const { stats, countries, firstDate, latestDate } = useMemo(() => {
+  const { stats, countries, mapPoints, firstDate, latestDate } = useMemo(() => {
     const pianoIds = new Set<string>();
     const citySet = new Set<string>();
     const countrySet = new Set<string>();
+    const pts: Array<{ id: string; lat: number; lng: number }> = [];
     for (const c of checkins) {
+      const firstForPiano = !pianoIds.has(c.pianoId);
       pianoIds.add(c.pianoId);
       const p = pianoById.get(c.pianoId);
       if (p) {
+        if (firstForPiano) pts.push({ id: p.id, lat: p.lat, lng: p.lng });
         if (p.city) citySet.add(`${p.city}|${p.countryCode}`);
         if (p.countryCode) countrySet.add(p.countryCode.toUpperCase());
       }
@@ -169,6 +220,7 @@ export function PassportBookletModal({
         countries: countrySet.size,
       },
       countries: Array.from(countrySet),
+      mapPoints: pts,
       firstDate: sortedDates.length > 0 ? formatStampDate(sortedDates[0]) : '—',
       latestDate:
         sortedDates.length > 0 ? formatStampDate(sortedDates[sortedDates.length - 1]) : '—',
@@ -357,7 +409,7 @@ export function PassportBookletModal({
       });
       onToast(t.bookletExported);
     } catch {
-      onToast('Export failed');
+      onToast(t.exportFailed);
     } finally {
       setExporting(false);
     }
@@ -649,31 +701,30 @@ export function PassportBookletModal({
           </div>
         </div>
 
-        <div className="mt-3 flex-1">
-          <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.12em] text-[#837968] uppercase">
-            {t.bookletVisitedRegions}
+        <div className="mt-2.5 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.12em] text-[#837968] uppercase">
+              {t.bookletVisitedRegions}
+            </span>
+            {countries.length > 0 && (
+              <div className="flex flex-wrap justify-end gap-1">
+                {countries.slice(0, 6).map((cc) => (
+                  <span
+                    key={cc}
+                    className="font-mono-tabular rounded-xs border border-[#244872]/40 px-1 py-0.2 text-[9px] font-semibold tracking-[0.06em] text-[#244872]"
+                  >
+                    {cc}
+                  </span>
+                ))}
+                {countries.length > 6 && (
+                  <span className="font-mono-tabular text-[9px] text-[#786F5F]">
+                    +{countries.length - 6}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
-          {countries.length === 0 ? (
-            <p className="font-editorial mt-1.5 text-[12.5px] leading-relaxed italic text-[#7A7162]">
-              {t.passportEmptyHint}
-            </p>
-          ) : (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {countries.slice(0, 12).map((cc) => (
-                <span
-                  key={cc}
-                  className="font-mono-tabular rounded-xs border border-[#244872]/45 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-[0.1em] text-[#244872] mix-blend-multiply"
-                >
-                  {cc}
-                </span>
-              ))}
-              {countries.length > 12 && (
-                <span className="font-mono-tabular px-1 py-0.5 text-[10.5px] text-[#786F5F]">
-                  +{countries.length - 12}
-                </span>
-              )}
-            </div>
-          )}
+          <WorldFootprintMap points={mapPoints} />
         </div>
       </div>
 

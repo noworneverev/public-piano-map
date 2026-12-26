@@ -52,15 +52,25 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
+function getClientIp(c: { req: { header: (name: string) => string | undefined } }): string {
+  return (
+    c.req.header('cf-connecting-ip') ??
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
+    'local-dev'
+  );
+}
+
+// Pure IP hash for rate-limiting (untrusted clientToken CANNOT bypass IP quotas!)
+async function getIpHash(c: { req: { header: (name: string) => string | undefined } }) {
+  return sha256Short(`ip:${getClientIp(c)}`);
+}
+
+// Combined actor hash for revision audit attribution & anonymous check-in claiming
 async function getActorHash(
   c: { req: { header: (name: string) => string | undefined } },
   clientToken?: string
 ) {
-  const ip =
-    c.req.header('cf-connecting-ip') ??
-    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'local-dev';
-  return sha256Short(`${ip}:${clientToken ?? 'anon'}`);
+  return sha256Short(`${getClientIp(c)}:${clientToken ?? 'anon'}`);
 }
 
 async function resolvePianoForWrite(
@@ -280,8 +290,11 @@ app.post('/api/pianos', async (c) => {
   }
 
   const data = parsed.data;
-  const actorHash = await getActorHash(c, data.clientToken);
-  const limit = await checkRateLimit(c.env.DB, `create:${actorHash}`, 15, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, data.clientToken),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `create:${ipHash}`, 15, 3600);
   if (!limit.allowed) {
     return c.json(
       { error: 'Too many new pianos submitted recently. Please wait a bit before adding more.' },
@@ -417,8 +430,11 @@ app.patch('/api/pianos/:id', async (c) => {
   }
 
   const patch = parsed.data;
-  const actorHash = await getActorHash(c, patch.clientToken);
-  const limit = await checkRateLimit(c.env.DB, `edit:${actorHash}`, 40, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, patch.clientToken),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `edit:${ipHash}`, 40, 3600);
   if (!limit.allowed) {
     return c.json({ error: 'Edit rate limit reached. Please try again later.' }, 429);
   }
@@ -570,8 +586,11 @@ app.post('/api/pianos/:id/verify', async (c) => {
   }
 
   const input = parsed.data;
-  const actorHash = await getActorHash(c, input.clientToken);
-  const limit = await checkRateLimit(c.env.DB, `verify:${actorHash}:${id}`, 4, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, input.clientToken),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `verify:${ipHash}:${id}`, 4, 3600);
   if (!limit.allowed) {
     return c.json({ error: 'You already verified this piano recently. Thank you!' }, 429);
   }
@@ -657,8 +676,11 @@ app.post('/api/pianos/:id/revert', async (c) => {
   }
 
   const input = parsed.data;
-  const actorHash = await getActorHash(c, input.clientToken);
-  const limit = await checkRateLimit(c.env.DB, `revert:${actorHash}`, 15, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, input.clientToken),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `revert:${ipHash}`, 15, 3600);
   if (!limit.allowed) {
     return c.json({ error: 'Too many revert requests. Please wait.' }, 429);
   }
@@ -843,8 +865,11 @@ app.post('/api/pianos/:id/photos', async (c) => {
   const caption = String(formData.get('caption') ?? '').trim().slice(0, 140) || null;
   const uploaderName = String(formData.get('uploaderName') ?? '').trim().slice(0, 40) || 'Anonymous';
 
-  const actorHash = await getActorHash(c, clientToken || undefined);
-  const limit = await checkRateLimit(c.env.DB, `photo:${actorHash}`, 18, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, clientToken || undefined),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `photo:${ipHash}`, 12, 3600);
   if (!limit.allowed) {
     return c.json({ error: 'Too many photo uploads recently. Please wait a bit.' }, 429);
   }
@@ -861,6 +886,23 @@ app.post('/api/pianos/:id/photos', async (c) => {
     return c.json({ error: 'Unsupported image format. Please upload JPG, PNG, or WebP.' }, 415);
   }
 
+  // Free-tier D1 storage guardrails: cap per-piano photos & total photo table bytes (3 GB ceiling < 5 GB D1 free tier)
+  const [pianoPhotoCount, totalPhotoBytes] = await Promise.all([
+    c.env.DB.prepare('SELECT COUNT(*) as cnt FROM piano_photos WHERE piano_id = ?')
+      .bind(id)
+      .first<{ cnt: number }>(),
+    c.env.DB.prepare('SELECT COALESCE(SUM(size_bytes), 0) as total FROM piano_photos').first<{
+      total: number;
+    }>(),
+  ]);
+  if ((pianoPhotoCount?.cnt ?? 0) >= 16) {
+    return c.json({ error: 'This piano already has the maximum number of photos (16).' }, 429);
+  }
+  const MAX_GLOBAL_PHOTO_BYTES = 3 * 1024 * 1024 * 1024;
+  if ((totalPhotoBytes?.total ?? 0) + bytes.byteLength > MAX_GLOBAL_PHOTO_BYTES) {
+    return c.json({ error: 'Photo storage capacity reached. Please try again later.' }, 507);
+  }
+
   const current = await resolvePianoForWrite(c.env.DB, c.req.url, c.env.ASSETS, id);
   if (!current) {
     return c.json({ error: 'Piano not found' }, 404);
@@ -869,6 +911,10 @@ app.post('/api/pianos/:id/photos', async (c) => {
   const photoId = `ph-${crypto.randomUUID().slice(0, 12)}`;
   const photoUrl = `/api/photos/${photoId}`;
   const now = new Date().toISOString();
+  const nextVersion = current.version + 1;
+  const revId = `rev-${crypto.randomUUID().slice(0, 12)}`;
+  const before = pickEditableFields(current);
+  const after: PianoEditableFields = { ...before, photoUrl };
 
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -877,8 +923,24 @@ app.post('/api/pianos/:id/photos', async (c) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(photoId, id, mime, bytes.byteLength, bytes, caption, uploaderName, actorHash, now),
     c.env.DB.prepare(
-      'UPDATE pianos SET photo_url = ?, updated_at = ? WHERE id = ?'
-    ).bind(photoUrl, now, id),
+      'UPDATE pianos SET photo_url = ?, updated_at = ?, version = ? WHERE id = ?'
+    ).bind(photoUrl, now, nextVersion, id),
+    c.env.DB.prepare(
+      `INSERT INTO piano_revisions (
+        id, piano_id, version, action, editor_name, editor_hash,
+        summary, changed_fields_json, before_data_json, after_data_json, created_at
+      ) VALUES (?, ?, ?, 'edit', ?, ?, ?, '["photoUrl"]', ?, ?, ?)`
+    ).bind(
+      revId,
+      id,
+      nextVersion,
+      uploaderName,
+      actorHash,
+      caption ? `Uploaded photo: ${caption}` : 'Uploaded piano photo',
+      JSON.stringify(before),
+      JSON.stringify(after),
+      now
+    ),
   ]);
 
   const datasetVersion = await bumpDatasetVersion(c.env.DB);
@@ -1015,8 +1077,11 @@ app.post('/api/pianos/:id/checkins', async (c) => {
 
   const input = parsed.data;
   const authUser = await getOptionalAuthUser(c);
-  const actorHash = await getActorHash(c, authUser?.uid ?? input.clientToken);
-  const limit = await checkRateLimit(c.env.DB, `checkin:${actorHash}`, 30, 3600);
+  const [ipHash, actorHash] = await Promise.all([
+    getIpHash(c),
+    getActorHash(c, authUser?.uid ?? input.clientToken),
+  ]);
+  const limit = await checkRateLimit(c.env.DB, `checkin:${authUser?.uid ?? ipHash}`, 30, 3600);
   if (!limit.allowed) {
     return c.json({ error: 'Too many check-ins in a short time. Please wait a moment.' }, 429);
   }
@@ -1227,12 +1292,34 @@ app.delete('/api/me/checkins/:checkinId', async (c) => {
   return c.json({ ok: true });
 });
 
-// Lightweight free reverse geocoding proxy for "+ Add Piano" pin drop
+// Isolate-level short cache for reverse geocoding to respect OSM Nominatim rate limits
+const geocodeCache = new Map<string, { ts: number; body: Record<string, unknown> }>();
+
+// Lightweight free reverse geocoding proxy for "+ Add Piano" pin drop (IP rate-limited + cached)
 app.get('/api/geocode/reverse', async (c) => {
   const lat = Number(c.req.query('lat'));
   const lng = Number(c.req.query('lng'));
-  if (Number.isNaN(lat) || Number.isNaN(lng)) {
+  if (
+    Number.isNaN(lat) ||
+    Number.isNaN(lng) ||
+    lat < -85 ||
+    lat > 85 ||
+    lng < -180 ||
+    lng > 180
+  ) {
     return c.json({ error: 'Valid lat and lng are required' }, 400);
+  }
+
+  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const hit = geocodeCache.get(cacheKey);
+  if (hit && Date.now() - hit.ts < 3600_000) {
+    return c.json(hit.body);
+  }
+
+  const ipHash = await getIpHash(c);
+  const limit = await checkRateLimit(c.env.DB, `geocode:${ipHash}`, 30, 300);
+  if (!limit.allowed) {
+    return c.json({ ok: false, error: 'Rate limit reached' }, 429);
   }
 
   try {
@@ -1241,7 +1328,7 @@ app.get('/api/geocode/reverse', async (c) => {
       {
         signal: AbortSignal.timeout(4000),
         headers: {
-          'User-Agent': 'PublicPianoMap/1.0 (https://publicpianomap.org)',
+          'User-Agent': 'PublicPianoMap/1.0 (https://github.com/noworneverev/public-piano-map)',
           'Accept-Language': 'en,ja,zh-TW',
         },
       }
@@ -1262,7 +1349,7 @@ app.get('/api/geocode/reverse', async (c) => {
     const district = addr.suburb ?? addr.city_district ?? addr.neighbourhood ?? null;
     const timezone = guessTimezone(countryCode, lng);
 
-    return c.json({
+    const payload = {
       ok: true,
       suggestedName: data.name || addr.station || addr.building || addr.mall || '',
       address: data.display_name ?? '',
@@ -1271,7 +1358,10 @@ app.get('/api/geocode/reverse', async (c) => {
       city,
       district,
       timezone,
-    });
+    };
+    if (geocodeCache.size > 400) geocodeCache.clear();
+    geocodeCache.set(cacheKey, { ts: Date.now(), body: payload });
+    return c.json(payload);
   } catch {
     return c.json({ ok: false });
   }
@@ -1315,6 +1405,29 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function safeJsonLd(obj: unknown): string {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function safeOgImageUrl(raw: string | null, reqUrl: string): string {
+  const fallback = 'https://noworneverev.github.io/public-piano-map/og-image.png';
+  if (!raw) return fallback;
+  try {
+    const parsed = new URL(raw, reqUrl);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return fallback;
+}
+
 // Dynamic Open Graph meta injection for ALL 9,300+ shared piano links (/p/:slug)
 app.get('/p/:slug', async (c) => {
   await ensureInitialized(c.env.DB);
@@ -1349,11 +1462,9 @@ app.get('/p/:slug', async (c) => {
     .join(' · ');
 
   const pageUrl = new URL(`/p/${encodeURIComponent(piano.slug)}`, c.req.url).toString();
-  const ogImage = piano.photoUrl
-    ? new URL(piano.photoUrl, c.req.url).toString()
-    : 'https://noworneverev.github.io/public-piano-map/og-image.png';
+  const ogImage = safeOgImageUrl(piano.photoUrl, c.req.url);
 
-  const placeLd = JSON.stringify({
+  const placeLd = safeJsonLd({
     '@context': 'https://schema.org',
     '@type': 'Place',
     name: piano.name,

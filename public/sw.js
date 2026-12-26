@@ -2,9 +2,11 @@
 // Caches the app shell + 9,377-piano baseline dataset so pianists can search
 // and read exact station/exit directions even underground in subways or MRT.
 
-const CACHE_VERSION = 'ppm-v3';
+const CACHE_VERSION = 'ppm-v4';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
+const ASSETS_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
+const MAX_CACHED_ASSETS = 32;
 
 const PRECACHE_ASSETS = [
   './',
@@ -14,6 +16,14 @@ const PRECACHE_ASSETS = [
   './icon-192.png',
   './data/pianos-base.json',
 ];
+
+async function pruneCache(cacheName, maxEntries) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length <= maxEntries) return;
+  const excess = keys.slice(0, keys.length - maxEntries);
+  await Promise.all(excess.map((k) => cache.delete(k)));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,7 +55,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept cross-origin map tile streams or Photon geocoding
+  // Never intercept cross-origin map tile streams, Firebase Auth, or Photon geocoding
   const isSameOrigin = url.origin === self.location.origin;
   const isApiDelta = url.pathname.endsWith('/api/pianos/delta');
   const isApiPhoto = url.pathname.includes('/api/photos/');
@@ -107,7 +117,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Static assets & 9,377-piano baseline JSON: Stale-While-Revalidate
+  // 4. Vite hashed JS/CSS chunks: Cache-First inside bounded ASSETS_CACHE so old deploys auto-evict
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(
+      caches.open(ASSETS_CACHE).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const fresh = await fetch(req);
+        if (fresh.ok) {
+          cache.put(req, fresh.clone());
+          void pruneCache(ASSETS_CACHE, MAX_CACHED_ASSETS);
+        }
+        return fresh;
+      })
+    );
+    return;
+  }
+
+  // 5. Static icons & 9,377-piano baseline JSON: Stale-While-Revalidate
   event.respondWith(
     caches.open(SHELL_CACHE).then(async (cache) => {
       const cached = await cache.match(req);
