@@ -623,7 +623,7 @@ export function PassportBookletModal({
                 <div className="font-mono-tabular text-[8.5px] font-semibold tracking-[0.1em] text-[#837968] uppercase">
                   PASSPORT NO.
                 </div>
-                <div className="font-mono-tabular mt-0.5 text-[12px] font-semibold tracking-[0.06em] text-[#A83622]">
+                <div className="passport-accent-no font-mono-tabular mt-0.5 text-[12px] font-semibold tracking-[0.06em]">
                   {passportNo}
                 </div>
               </div>
@@ -754,7 +754,7 @@ export function PassportBookletModal({
         {pageStamps.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
             {isFirstVisaPage && (
-              <p className="font-editorial max-w-[230px] text-[13px] leading-relaxed italic text-[#7A7162]/85">
+              <p className="font-editorial max-w-[260px] text-balance text-[13px] leading-relaxed italic text-[#5F5648]/90">
                 {t.passportEmptyHint}
               </p>
             )}
@@ -818,7 +818,7 @@ export function PassportBookletModal({
         onClick={(e) => e.stopPropagation()}
         className="mb-3 flex w-full max-w-[880px] items-center justify-between gap-2 text-[#E8E2D5]"
       >
-        <div className="font-mono-tabular text-[11px] tracking-[0.14em] text-[#E8E2D5]/75 uppercase">
+        <div className="font-mono-tabular text-[11.5px] font-medium tracking-[0.14em] text-[#F5F1E6]/95 uppercase">
           {t.bookletTitle}
         </div>
 
@@ -897,7 +897,7 @@ export function PassportBookletModal({
                 <div className="relative grid h-full w-full grid-cols-2">
                   {/* LEFT HARDCOVER + STATIC PAGE (hidden while 3D cover leaf itself occupies the swing) */}
                   <div
-                    className={`relative h-full rounded-l-[14px] bg-[#162030] py-[7px] pl-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)] ${
+                    className={`passport-board relative h-full rounded-l-[14px] py-[7px] pl-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)] ${
                       phase === 'opening' || phase === 'closing' ? 'opacity-0' : 'opacity-100'
                     }`}
                   >
@@ -924,7 +924,7 @@ export function PassportBookletModal({
                   </div>
 
                   {/* RIGHT HARDCOVER + STATIC PAGE */}
-                  <div className="relative h-full rounded-r-[14px] bg-[#162030] py-[7px] pr-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)]">
+                  <div className="passport-board relative h-full rounded-r-[14px] py-[7px] pr-[7px] shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72)]">
                     <div className="passport-page-stack-right relative h-full w-full overflow-hidden rounded-r-[8px] bg-[#F4EFE2]">
                       {renderSpreadPage(baseRightSpread, 'right')}
                       <div
@@ -975,8 +975,8 @@ export function PassportBookletModal({
                       <div className="passport-leaf-face absolute inset-0 overflow-hidden rounded-r-[14px]">
                         {renderCoverFace(false)}
                       </div>
-                      {/* Back Face: Navy Hardcover Board + Page 01 Bio Page */}
-                      <div className="passport-leaf-back absolute inset-0 rounded-l-[14px] bg-[#162030] py-[7px] pl-[7px]">
+                      {/* Back Face: Theme-Matched Hardcover Board + Page 01 Bio Page */}
+                      <div className="passport-board passport-leaf-back absolute inset-0 rounded-l-[14px] py-[7px] pl-[7px]">
                         <div className="relative h-full w-full overflow-hidden rounded-l-[8px] bg-[#F4EFE2]">
                           {renderBioPage('01')}
                           <div
@@ -1046,7 +1046,7 @@ export function PassportBookletModal({
               </button>
             </div>
           ) : (
-            <div className="passport-spread-shell relative w-full max-w-[392px] rounded-[12px] bg-[#162030] p-[5px]">
+            <div className="passport-board passport-spread-shell relative w-full max-w-[392px] rounded-[12px] p-[5px]">
               <div
                 key={`mob-${mobilePage}-${mobileFlipKey}`}
                 className={`flex h-[min(512px,70dvh)] flex-col overflow-y-auto rounded-[8px] bg-[#F4EFE2] ${

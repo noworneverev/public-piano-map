@@ -139,7 +139,7 @@ export function StylePicker({
         aria-label={`${t.stylePickerTitle}: ${activeMeta.name}`}
         className={`ui-control flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-control)] transition hover:bg-[var(--bg-hover)] ${
           compactMobile ? 'h-11 w-11' : 'h-9 px-2.5 text-[12px] font-medium'
-        }`}
+        } ${open ? 'relative z-50' : ''}`}
       >
         {/* Minimalist dual-dot stationery swatch emblem */}
         <span className="relative flex h-4.5 w-5.5 shrink-0 items-center" aria-hidden="true">
@@ -156,6 +156,14 @@ export function StylePicker({
           <span className="hidden whitespace-nowrap xl:inline">{activeMeta.name}</span>
         )}
       </button>
+
+      {compactMobile && open && (
+        <div
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+          className="pointer-events-auto fixed inset-0 z-40 bg-black/22 backdrop-blur-[1px]"
+        />
+      )}
 
       {open && (
         <div

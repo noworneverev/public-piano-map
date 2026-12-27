@@ -116,7 +116,7 @@
   --bg-hover: #413226;
   --ink-primary: #f7ecd9;
   --ink-secondary: #cbb99e;
-  --ink-tertiary: #968168;
+  --ink-tertiary: #ab967c;
   --border-hairline: rgba(242, 223, 192, 0.18);
   --border-strong: rgba(242, 223, 192, 0.34);
 
@@ -179,7 +179,7 @@
   --bg-hover: #3c3150;
   --ink-primary: #f7effb;
   --ink-secondary: #c4b3d4;
-  --ink-tertiary: #8f7ca1;
+  --ink-tertiary: #a592b8;
   --border-hairline: rgba(212, 186, 235, 0.16);
   --border-strong: rgba(212, 186, 235, 0.34);
 
@@ -243,7 +243,7 @@
   --bg-hover: #2c3647;
   --ink-primary: #eaf0f7;
   --ink-secondary: #a5b2c5;
-  --ink-tertiary: #738096;
+  --ink-tertiary: #8b99b0;
   --border-hairline: rgba(173, 198, 232, 0.2);
   --border-strong: rgba(173, 198, 232, 0.46);
 
@@ -298,10 +298,10 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars */
+/* Custom subtle scrollbars (whisper-quiet across all 4 styles, including grid-zine) */
 .atlas-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink-primary) 24%, transparent) transparent;
 }
 .atlas-scroll::-webkit-scrollbar {
   width: 6px;
@@ -311,7 +311,7 @@ body,
   background: transparent;
 }
 .atlas-scroll::-webkit-scrollbar-thumb {
-  background-color: var(--border-strong);
+  background-color: color-mix(in srgb, var(--ink-primary) 24%, transparent);
   border-radius: 999px;
 }
 
@@ -542,6 +542,14 @@ html.theme-switching *::after {
 .passport-stage {
   perspective: 2000px;
   perspective-origin: 50% 48%;
+}
+
+.passport-board {
+  background-color: #162030;
+}
+
+.passport-accent-no {
+  color: #a83622;
 }
 
 .passport-cover {
@@ -856,6 +864,15 @@ html.theme-switching *::after {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
+[data-style="cream-journal"] button.ui-control:active,
+[data-style="cream-journal"] button.ui-chip:active {
+  transform: translateY(1.5px);
+}
+
+[data-style="cream-journal"] .ui-emblem {
+  border-radius: 10px;
+}
+
 [data-style="cream-journal"] .ui-divider-list > li + li {
   border-top-style: dashed;
 }
@@ -875,9 +892,21 @@ html.theme-switching *::after {
     0 6px 12px rgba(92, 62, 34, 0.16);
   transform: rotate(-3deg);
 }
+[data-style="cream-journal"][data-theme="dark"] .piano-marker-badge {
+  border-color: #4a392b;
+  box-shadow:
+    0 0 0 1.5px rgba(242, 223, 192, 0.34),
+    0 4px 0 rgba(0, 0, 0, 0.52),
+    0 6px 14px rgba(0, 0, 0, 0.42);
+}
 [data-style="cream-journal"] .piano-marker.is-grand .piano-marker-badge {
   border-radius: 14px;
   transform: rotate(3deg);
+}
+[data-style="cream-journal"][data-theme="dark"] .piano-marker.is-grand .piano-marker-badge {
+  background: #473629;
+  color: #f7ecd9;
+  border-color: #705640;
 }
 [data-style="cream-journal"] .piano-marker:hover .piano-marker-badge,
 [data-style="cream-journal"] .piano-marker.is-hovered .piano-marker-badge {
@@ -890,6 +919,13 @@ html.theme-switching *::after {
     0 0 0 5px var(--accent-soft),
     0 6px 16px rgba(201, 91, 51, 0.36);
 }
+[data-style="cream-journal"][data-theme="dark"] .piano-marker.is-selected .piano-marker-badge,
+[data-style="cream-journal"][data-theme="dark"] .piano-marker.is-grand.is-selected .piano-marker-badge {
+  border-color: #2c221a;
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    0 6px 18px rgba(224, 123, 80, 0.42);
+}
 [data-style="cream-journal"] .piano-cluster-inner {
   border-radius: 14px;
   border: 2.5px solid #fffdf7;
@@ -897,8 +933,22 @@ html.theme-switching *::after {
     0 0 0 1.5px var(--ink-primary),
     0 4px 0 rgba(92, 62, 34, 0.24);
 }
+[data-style="cream-journal"][data-theme="dark"] .piano-cluster-inner {
+  background: #3d2e22;
+  color: #f7ecd9;
+  border-color: #705640;
+  box-shadow:
+    0 0 0 1.5px rgba(242, 223, 192, 0.28),
+    0 4px 0 rgba(0, 0, 0, 0.52);
+}
 
 /* Toffee-caramel cloth Passport edition */
+[data-style="cream-journal"] .passport-board {
+  background-color: #54321e;
+}
+[data-style="cream-journal"] .passport-accent-no {
+  color: #b24b26;
+}
 [data-style="cream-journal"] .passport-cover {
   background-color: #5e3a24;
 }
@@ -956,7 +1006,6 @@ html.theme-switching *::after {
 
 [data-style="marshmallow"] .ui-chip {
   border-radius: 999px;
-  padding-inline: 11px;
 }
 
 [data-style="marshmallow"] .editor-input {
@@ -971,15 +1020,21 @@ html.theme-switching *::after {
     0 0 0 1.5px rgba(154, 118, 184, 0.42),
     0 6px 14px rgba(134, 92, 168, 0.24);
 }
+[data-style="marshmallow"][data-theme="dark"] .piano-marker-badge {
+  border-color: #46385e;
+  box-shadow:
+    0 0 0 1.5px rgba(212, 186, 235, 0.32),
+    0 6px 16px rgba(8, 4, 16, 0.56);
+}
 [data-style="marshmallow"] .piano-marker.is-grand .piano-marker-badge {
   background: #5b4b7d;
   color: #fffbfe;
   border-color: #ffffff;
 }
 [data-style="marshmallow"][data-theme="dark"] .piano-marker.is-grand .piano-marker-badge {
-  background: #d8a7e8;
-  color: #1f1a2a;
-  border-color: #282136;
+  background: #4e3d6b;
+  color: #f7effb;
+  border-color: #7c64a3;
 }
 [data-style="marshmallow"] .piano-marker.is-selected .piano-marker-badge,
 [data-style="marshmallow"] .piano-marker.is-grand.is-selected .piano-marker-badge {
@@ -988,6 +1043,11 @@ html.theme-switching *::after {
   border-color: #ffffff;
   box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 18px rgba(201, 78, 126, 0.36);
 }
+[data-style="marshmallow"][data-theme="dark"] .piano-marker.is-selected .piano-marker-badge,
+[data-style="marshmallow"][data-theme="dark"] .piano-marker.is-grand.is-selected .piano-marker-badge {
+  border-color: #282136;
+  box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 20px rgba(224, 109, 155, 0.42);
+}
 [data-style="marshmallow"] .piano-cluster-inner {
   background: #645388;
   color: #ffffff;
@@ -995,12 +1055,19 @@ html.theme-switching *::after {
   box-shadow: 0 6px 16px rgba(134, 92, 168, 0.32);
 }
 [data-style="marshmallow"][data-theme="dark"] .piano-cluster-inner {
-  background: #a587cf;
-  color: #191324;
-  border-color: #282136;
+  background: #463661;
+  color: #f7effb;
+  border-color: #7c64a3;
+  box-shadow: 0 6px 18px rgba(8, 4, 16, 0.58);
 }
 
 /* Dusty lavender-suede Passport edition */
+[data-style="marshmallow"] .passport-board {
+  background-color: #433459;
+}
+[data-style="marshmallow"] .passport-accent-no {
+  color: #b33d6b;
+}
 [data-style="marshmallow"] .passport-cover {
   background-color: #4b3b63;
 }
@@ -1086,6 +1153,20 @@ html.theme-switching *::after {
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
 }
 
+[data-style="grid-zine"] button.ui-control:active,
+[data-style="grid-zine"] button.ui-chip:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(30, 35, 42, 0.14);
+}
+
+[data-style="grid-zine"] .ui-emblem {
+  border-radius: 4px;
+}
+
+[data-style="grid-zine"] .maplibregl-ctrl-attrib.maplibregl-compact {
+  border-radius: 3px !important;
+}
+
 [data-style="grid-zine"] .editor-input {
   border-radius: 3px;
   border-color: var(--border-strong);
@@ -1110,6 +1191,12 @@ html.theme-switching *::after {
 }
 
 /* Forest-slate cloth & 5mm graph-ruled Passport edition */
+[data-style="grid-zine"] .passport-board {
+  background-color: #182a25;
+}
+[data-style="grid-zine"] .passport-accent-no {
+  color: #2355a8;
+}
 [data-style="grid-zine"] .passport-cover {
   background-color: #1d312c;
 }

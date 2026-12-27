@@ -779,12 +779,10 @@ export function App() {
     </>
   );
 
-  const addCenterOffsetLeft =
-    drawerMode === 'create' && desktopOpen && viewportWidth >= 768
-      ? viewportWidth >= 1024
-        ? 412
-        : 364
-      : 0;
+  const desktopDrawerOffset =
+    desktopOpen && viewportWidth >= 768 ? (viewportWidth >= 1024 ? 412 : 364) : 0;
+
+  const addCenterOffsetLeft = drawerMode === 'create' ? desktopDrawerOffset : 0;
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -798,6 +796,7 @@ export function App() {
         userLocation={userLocation}
         cameraCommand={cameraCommand}
         addMode={drawerMode === 'create'}
+        drawerOffsetLeft={desktopDrawerOffset}
         addCenterOffsetLeft={addCenterOffsetLeft}
         editingCoords={drawerMode === 'edit' ? editCoords : null}
         onSelectPiano={handleSelectPiano}
@@ -1175,9 +1174,15 @@ export function App() {
           </div>
         </div>
 
-        {(mobileDetent !== 'peek' || sheetDragHeight !== null) && (
-          <div className="atlas-scroll flex-1 overflow-y-auto">{renderPanelContent()}</div>
-        )}
+        <div
+          className={`atlas-scroll flex-1 overflow-y-auto transition-opacity duration-150 ${
+            mobileDetent === 'peek' && sheetDragHeight === null
+              ? 'pointer-events-none opacity-0'
+              : 'opacity-100'
+          }`}
+        >
+          {renderPanelContent()}
+        </div>
       </section>
 
       {/* TACTILE PIANO PASSPORT BOOKLET MODAL (Lazy-loaded on first open!) */}

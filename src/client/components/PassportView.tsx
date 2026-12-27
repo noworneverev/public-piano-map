@@ -240,7 +240,7 @@ export function PassportView({
                   className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                 >
                   <span
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                    className={`ui-emblem mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
                       piano?.pianoType === 'grand'
                         ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                         : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'

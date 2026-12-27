@@ -340,23 +340,24 @@ export function PianoEditor({
 
   return (
     <form onSubmit={handleSubmit} className="flex h-full flex-col">
-      {/* Clean Minimal Header */}
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
-        <div className="flex items-center gap-2">
+      {/* Clean Minimal Header (omits duplicate mode title on mobile where the bottom sheet bar already displays it) */}
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-3 py-2 backdrop-blur-sm md:px-4 md:py-2.5">
+        <div className="flex items-center gap-1.5 md:gap-2">
           <button
             type="button"
             onClick={handleRequestCancel}
             aria-label={t.cancel}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            className="flex h-7 items-center gap-1 rounded-md px-1.5 text-[12.5px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] md:w-7 md:justify-center md:px-0"
           >
             <ArrowLeftIcon size={15} />
+            <span className="md:hidden">{t.backToList}</span>
           </button>
-          <span className="text-[14px] font-semibold text-[var(--ink-primary)]">
+          <span className="hidden text-[14px] font-semibold text-[var(--ink-primary)] md:inline">
             {mode === 'create' ? t.addPiano : t.editModeTitle}
           </span>
         </div>
 
-        <span className="font-mono-tabular text-[11px] text-[var(--ink-tertiary)]">
+        <span className="font-mono-tabular truncate pl-2 text-[11px] text-[var(--ink-tertiary)]">
           {geocoding ? t.locatingAddress : city ? `${city}${country ? `, ${country}` : ''}` : `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`}
         </span>
       </div>

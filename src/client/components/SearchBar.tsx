@@ -356,9 +356,9 @@ export function SearchBar({
         {mobileTopActions && <div className="flex shrink-0 items-center gap-1.5 md:hidden">{mobileTopActions}</div>}
       </div>
 
-      {/* Tactile Quick-Filter Capsule Ribbon (4 high-frequency chips — zero clipping across locales & viewports!) */}
+      {/* Tactile Quick-Filter Capsule Ribbon (smooth fade edge when scrolled on narrow / ja viewports) */}
       <div className="relative flex min-w-0 items-center gap-1.5">
-        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="no-scrollbar filter-ribbon-mask flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5">
           <FilterChip
             active={filters.openNow}
             onClick={() => onChangeFilters({ ...filters, openNow: !filters.openNow })}

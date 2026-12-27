@@ -23,6 +23,7 @@ interface PianoMapProps {
   userLocation: { lat: number; lng: number } | null;
   cameraCommand: MapCameraCommand | null;
   addMode: boolean;
+  drawerOffsetLeft?: number;
   addCenterOffsetLeft?: number;
   editingCoords: { lat: number; lng: number } | null;
   onSelectPiano: (piano: Piano) => void;
@@ -65,6 +66,7 @@ export function PianoMap({
   userLocation,
   cameraCommand,
   addMode,
+  drawerOffsetLeft = 0,
   addCenterOffsetLeft = 0,
   editingCoords,
   onSelectPiano,
@@ -99,6 +101,9 @@ export function PianoMap({
   // Always read latest Piano object inside long-lived DOM marker event listeners (fixes stale closure after edit!)
   const pianoByIdRef = useRef(pianoById);
   pianoByIdRef.current = pianoById;
+
+  const drawerOffsetLeftRef = useRef(drawerOffsetLeft);
+  drawerOffsetLeftRef.current = drawerOffsetLeft;
 
   // Build spatial Supercluster index
   const clusterIndex = useMemo(() => {
@@ -213,9 +218,11 @@ export function PianoMap({
         duration: 750,
       });
     } else {
+      const leftPad = drawerOffsetLeftRef.current;
       map.flyTo({
         center: [cameraCommand.lng, cameraCommand.lat],
         zoom: cameraCommand.zoom ?? Math.max(map.getZoom(), 14),
+        padding: leftPad > 0 ? { left: leftPad, top: 64, right: 24, bottom: 24 } : undefined,
         duration: 720,
         essential: true,
       });

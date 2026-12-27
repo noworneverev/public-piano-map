@@ -389,22 +389,22 @@ export function PianoDetail({
           <span className="tabular-nums">{t.verifiedCount(piano.verifiedCount)}</span>
         </div>
 
-        {/* Clean Action Strip: Check-in, Photo, Edit, Report (whitespace-nowrap prevents 360px 2-line breaks!) */}
-        <div className="mt-3.5 flex flex-wrap gap-1.5 sm:gap-2">
+        {/* Clean Single-Row Action Strip: Check-in, Photo, Edit, Report (zero 3+1 orphan wrap on 348px tablet!) */}
+        <div className="mt-3.5 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setShowCheckinTray((v) => !v);
               setShowReport(false);
             }}
-            className={`flex h-9 min-w-[104px] flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap transition sm:px-3 sm:text-[12.5px] ${
+            className={`flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-2 text-[12px] font-medium whitespace-nowrap transition sm:px-2.5 ${
               myCheckinCount > 0
                 ? 'border-[var(--status-active)] bg-[var(--status-active-soft)] text-[var(--status-active)] hover:opacity-90'
                 : 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:opacity-90'
             }`}
           >
-            <CheckCircleIcon size={14.5} className="shrink-0" />
-            <span>
+            <CheckCircleIcon size={14} className="shrink-0" />
+            <span className="truncate">
               {myCheckinCount > 0 ? t.checkedInCount(myCheckinCount) : t.checkInAction}
             </span>
           </button>
@@ -413,16 +413,16 @@ export function PianoDetail({
             type="button"
             disabled={uploadingPhoto}
             onClick={() => photoInputRef.current?.click()}
-            className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60 sm:px-3"
+            className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-60 lg:gap-1.5 lg:px-2.5"
           >
-            <CameraIcon size={14} className="shrink-0" />
+            <CameraIcon size={13.5} className="shrink-0" />
             <span>{uploadingPhoto ? t.uploadingPhoto : t.addPhoto}</span>
           </button>
 
           <button
             type="button"
             onClick={onEdit}
-            className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] sm:gap-1.5 sm:px-3"
+            className="flex h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] lg:px-2.5"
           >
             <EditIcon size={13.5} className="shrink-0" />
             <span>{t.editLabel}</span>
@@ -544,42 +544,42 @@ export function PianoDetail({
               </>
             )}
 
-            <div className={`${piano.microLocation || piano.address ? 'mt-2.5' : ''} flex flex-wrap gap-1.5`}>
+            <div className={`${piano.microLocation || piano.address ? 'mt-2.5' : ''} grid grid-cols-2 gap-1.5`}>
               <a
                 href={googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+                className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
               >
-                <CompassIcon size={13.5} className="text-[var(--accent)]" />
-                <span>{t.navigateGoogle}</span>
-                <ExternalLinkIcon size={11.5} className="text-[var(--ink-tertiary)]" />
+                <CompassIcon size={13.5} className="shrink-0 text-[var(--accent)]" />
+                <span className="truncate">{t.navigateGoogle}</span>
+                <ExternalLinkIcon size={11.5} className="shrink-0 text-[var(--ink-tertiary)]" />
               </a>
               <a
                 href={appleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+                className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
               >
-                <span>{t.navigateApple}</span>
-                <ExternalLinkIcon size={12} className="text-[var(--ink-tertiary)]" />
+                <span className="truncate">{t.navigateApple}</span>
+                <ExternalLinkIcon size={12} className="shrink-0 text-[var(--ink-tertiary)]" />
               </a>
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
+                className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)]"
               >
-                <LinkIcon size={13} className="text-[var(--ink-tertiary)]" />
-                <span>{copied ? t.linkCopied : t.copyLink}</span>
+                <LinkIcon size={13} className="shrink-0 text-[var(--ink-tertiary)]" />
+                <span className="truncate">{copied ? t.linkCopied : t.copyLink}</span>
               </button>
               <button
                 type="button"
                 disabled={exportingCard}
                 onClick={handleExportShareCard}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-[var(--ink-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
               >
-                <DownloadIcon size={13} className="text-[var(--ink-tertiary)]" />
-                <span>{t.shareCardBtn}</span>
+                <DownloadIcon size={13} className="shrink-0 text-[var(--ink-tertiary)]" />
+                <span className="truncate">{t.shareCardBtn}</span>
               </button>
             </div>
           </section>
